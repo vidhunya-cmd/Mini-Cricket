@@ -34,13 +34,24 @@ function drawOutfield() {
   ctx.fillRect(0, 0, W, H);
 }
 
-const SCORING_ZONES = [
-  { label: '2', runs: 2, startAngle: Math.PI, endAngle: Math.PI * 1.24, color: 'rgba(90, 200, 250, 0.24)', border: 'rgba(90, 200, 250, 0.85)' },
-  { label: '4', runs: 4, startAngle: Math.PI * 1.24, endAngle: Math.PI * 1.42, color: 'rgba(92, 242, 122, 0.24)', border: 'rgba(92, 242, 122, 0.85)' },
-  { label: '6', runs: 6, startAngle: Math.PI * 1.42, endAngle: Math.PI * 1.58, color: 'rgba(245, 185, 66, 0.28)', border: 'rgba(245, 185, 66, 0.95)' },
-  { label: '4', runs: 4, startAngle: Math.PI * 1.58, endAngle: Math.PI * 1.76, color: 'rgba(92, 242, 122, 0.24)', border: 'rgba(92, 242, 122, 0.85)' },
-  { label: '2', runs: 2, startAngle: Math.PI * 1.76, endAngle: Math.PI * 2, color: 'rgba(90, 200, 250, 0.24)', border: 'rgba(90, 200, 250, 0.85)' },
-];
+const LEVEL_1 = {
+  name: 'Level 1 · Beginner',
+  ballSpeed: 1.5,
+  lineSpread: 16, // Narrow horizontal spread (±8px) for beginner-friendly deliveries
+  hitRangeX: 36,
+  hitMinY: -32,
+  hitMaxY: 22,
+  zones: [
+    { label: '2', runs: 2, startAngle: Math.PI, endAngle: Math.PI * 1.32, color: 'rgba(90, 200, 250, 0.28)', border: 'rgba(90, 200, 250, 0.9)' },
+    { label: '4', runs: 4, startAngle: Math.PI * 1.32, endAngle: Math.PI * 1.44, color: 'rgba(92, 242, 122, 0.28)', border: 'rgba(92, 242, 122, 0.9)' },
+    { label: '6', runs: 6, startAngle: Math.PI * 1.44, endAngle: Math.PI * 1.56, color: 'rgba(245, 185, 66, 0.32)', border: 'rgba(245, 185, 66, 0.95)' },
+    { label: '4', runs: 4, startAngle: Math.PI * 1.56, endAngle: Math.PI * 1.68, color: 'rgba(92, 242, 122, 0.28)', border: 'rgba(92, 242, 122, 0.9)' },
+    { label: '2', runs: 2, startAngle: Math.PI * 1.68, endAngle: Math.PI * 2, color: 'rgba(90, 200, 250, 0.28)', border: 'rgba(90, 200, 250, 0.9)' },
+  ],
+};
+
+const currentLevel = LEVEL_1;
+const SCORING_ZONES = currentLevel.zones;
 
 function drawScoringZones() {
   const outerRx = 365;
@@ -382,9 +393,9 @@ const ball = {
   x: CX,
   y: CY - 82,
   radius: 6.5,
-  speed: 2.2,
+  speed: currentLevel.ballSpeed,
   vx: 0,
-  vy: 2.2,
+  vy: currentLevel.ballSpeed,
   hit: false,
   scored: false,
   startY: CY - 82,
@@ -393,10 +404,10 @@ const ball = {
 };
 
 function resetBall() {
-  ball.x = CX + (Math.random() * 28 - 14);
+  ball.x = CX + (Math.random() * currentLevel.lineSpread - currentLevel.lineSpread / 2);
   ball.y = ball.startY;
   ball.vx = 0;
-  ball.vy = ball.speed;
+  ball.vy = currentLevel.ballSpeed;
   ball.hit = false;
   ball.scored = false;
   ball.resetTimer = 0;
@@ -577,8 +588,12 @@ function checkBatHit() {
   const dx = ball.x - batsman.x;
   const dy = ball.y - batsman.y;
 
-  // Hit window in front of the batsman while the bat is swinging
-  if (Math.abs(dx) <= 30 && dy >= -28 && dy <= 18) {
+  // Hit window tuned by current level (wider for Level 1 beginners)
+  if (
+    Math.abs(dx) <= currentLevel.hitRangeX &&
+    dy >= currentLevel.hitMinY &&
+    dy <= currentLevel.hitMaxY
+  ) {
     ball.hit = true;
     playBallHitSound();
     gameState.balls += 1;
