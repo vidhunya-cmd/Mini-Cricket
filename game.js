@@ -102,6 +102,23 @@ const LEVELS = {
       { label: '2', runs: 2, startAngle: Math.PI * 1.79, endAngle: Math.PI * 1.86, color: 'rgba(90, 200, 250, 0.22)', border: 'rgba(90, 200, 250, 0.85)' },
     ],
   },
+  5: {
+    name: 'Level 5 · Master',
+    duration: 25,
+    ballSpeed: 5.2,
+    lineSpread: 44,
+    swingMax: 1.3,
+    hitRangeX: 20,
+    hitMinY: -19,
+    hitMaxY: 12,
+    zones: [
+      { label: '2', runs: 2, startAngle: Math.PI * 1.15, endAngle: Math.PI * 1.20, color: 'rgba(90, 200, 250, 0.24)', border: 'rgba(90, 200, 250, 0.9)' },
+      { label: '4', runs: 4, startAngle: Math.PI * 1.34, endAngle: Math.PI * 1.375, color: 'rgba(92, 242, 122, 0.28)', border: 'rgba(92, 242, 122, 0.95)' },
+      { label: '6', runs: 6, startAngle: Math.PI * 1.485, endAngle: Math.PI * 1.515, color: 'rgba(245, 185, 66, 0.34)', border: 'rgba(245, 185, 66, 1)' },
+      { label: '4', runs: 4, startAngle: Math.PI * 1.625, endAngle: Math.PI * 1.66, color: 'rgba(92, 242, 122, 0.28)', border: 'rgba(92, 242, 122, 0.95)' },
+      { label: '2', runs: 2, startAngle: Math.PI * 1.80, endAngle: Math.PI * 1.85, color: 'rgba(90, 200, 250, 0.24)', border: 'rgba(90, 200, 250, 0.9)' },
+    ],
+  },
 };
 
 let currentLevelNumber = 1;
@@ -621,7 +638,7 @@ function drawRoundOver() {
 
   ctx.fillStyle = '#b7cbbd';
   ctx.font = '15px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('Press R to Restart  ·  Press 1–4 to Switch Level', CX, CY + 46);
+  ctx.fillText('Press R to Restart  ·  Press 1–5 to Switch Level', CX, CY + 46);
   ctx.restore();
 }
 
@@ -806,6 +823,8 @@ window.addEventListener('keydown', (event) => {
     setLevel(3);
   } else if (event.key === '4') {
     setLevel(4);
+  } else if (event.key === '5') {
+    setLevel(5);
   }
 });
 
@@ -854,7 +873,7 @@ const OBSTACLES = [
 
 function updateObstacles() {
   if (currentLevelNumber < 3) return;
-  const speedScale = currentLevelNumber === 4 ? 1.35 : 1;
+  const speedScale = currentLevelNumber === 5 ? 1.7 : currentLevelNumber === 4 ? 1.35 : 1;
   OBSTACLES.forEach((obs) => {
     obs.x += obs.speed * speedScale * obs.dir;
     if (obs.x <= obs.minX) {
