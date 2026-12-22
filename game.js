@@ -412,23 +412,72 @@ const runsEl = document.getElementById('runsValue');
 const wicketsEl = document.getElementById('wicketsValue');
 const ballsEl = document.getElementById('ballsValue');
 const lastBallEl = document.getElementById('lastBallValue');
+const timerEl = document.getElementById('timerValue');
+
+const ROUND_DURATION = 60;
 
 const gameState = {
   runs: 0,
   wickets: 0,
   balls: 0,
+  timeLeft: ROUND_DURATION,
+  roundOver: false,
   feedbackText: '',
   feedbackColor: '#f5b942',
   feedbackTimer: 0,
 };
 
+let lastTimestamp = performance.now();
+
 function updateScoreboard(lastBallLabel) {
   runsEl.textContent = `${gameState.runs}`;
   wicketsEl.textContent = `${gameState.wickets}`;
   ballsEl.textContent = `${gameState.balls}`;
+  timerEl.textContent = `${Math.ceil(gameState.timeLeft)}s`;
   if (lastBallLabel !== undefined) {
     lastBallEl.textContent = lastBallLabel;
   }
+}
+
+function restartRound() {
+  gameState.runs = 0;
+  gameState.wickets = 0;
+  gameState.balls = 0;
+  gameState.timeLeft = ROUND_DURATION;
+  gameState.roundOver = false;
+  gameState.feedbackText = '';
+  gameState.feedbackTimer = 0;
+  batsman.x = CX - 20;
+  batsman.swingTimer = 0;
+  lastTimestamp = performance.now();
+  resetBall();
+  updateScoreboard('-');
+}
+
+function drawRoundOver() {
+  ctx.save();
+  ctx.fillStyle = 'rgba(10, 22, 14, 0.78)';
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  ctx.fillStyle = '#f5b942';
+  ctx.font = 'bold 34px "Segoe UI", Arial, sans-serif';
+  ctx.fillText("TIME'S UP!", CX, CY - 46);
+
+  ctx.fillStyle = '#f4f7f4';
+  ctx.font = '18px "Segoe UI", Arial, sans-serif';
+  ctx.fillText(
+    `Runs: ${gameState.runs}   |   Wickets: ${gameState.wickets}   |   Balls: ${gameState.balls}`,
+    CX,
+    CY + 4
+  );
+
+  ctx.fillStyle = '#b7cbbd';
+  ctx.font = '15px "Segoe UI", Arial, sans-serif';
+  ctx.fillText('Press R to Play Again', CX, CY + 46);
+  ctx.restore();
 }
 
 function showFeedback(text, color = '#f5b942', duration = 70) {
@@ -563,9 +612,11 @@ window.addEventListener('keydown', (event) => {
   if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
     event.preventDefault();
     keys[event.key] = true;
-  } else if (event.code === 'Space') {
+  } else if (event.code === 'Space' && !gameState.roundOver) {
     event.preventDefault();
     triggerSwing();
+  } else if ((event.key === 'r' || event.key === 'R') && gameState.roundOver) {
+    restartRound();
   }
 });
 
@@ -619,11 +670,32 @@ function renderGround() {
   drawBatsman(batsman.x, batsman.y, getBatSwingAngle());
   drawWickets(CX, CY + 96);
   drawFeedback();
+
+  if (gameState.roundOver) {
+    drawRoundOver();
+  }
 }
 
-function gameLoop() {
-  updateBatsman();
-  updateBall();
+function updateTimer(now) {
+  const deltaSeconds = (now - lastTimestamp) / 1000;
+  lastTimestamp = now;
+
+  if (gameState.roundOver) return;
+
+  gameState.timeLeft = Math.max(0, gameState.timeLeft - deltaSeconds);
+  timerEl.textContent = `${Math.ceil(gameState.timeLeft)}s`;
+
+  if (gameState.timeLeft === 0) {
+    gameState.roundOver = true;
+  }
+}
+
+function gameLoop(now = performance.now()) {
+  updateTimer(now);
+  if (!gameState.roundOver) {
+    updateBatsman();
+    updateBall();
+  }
   renderGround();
   requestAnimationFrame(gameLoop);
 }
