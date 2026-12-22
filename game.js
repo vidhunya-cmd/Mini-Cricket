@@ -335,6 +335,38 @@ const batsman = {
   halfWidth: 11,
 };
 
+const ball = {
+  x: CX,
+  y: CY - 82,
+  radius: 6.5,
+  speed: 2.2,
+  startY: CY - 82,
+  endY: CY + 130,
+  resetTimer: 0,
+};
+
+function resetBall() {
+  ball.x = CX + (Math.random() * 28 - 14);
+  ball.y = ball.startY;
+  ball.resetTimer = 0;
+}
+
+function updateBall() {
+  if (ball.resetTimer > 0) {
+    ball.resetTimer -= 1;
+    if (ball.resetTimer === 0) {
+      resetBall();
+    }
+    return;
+  }
+
+  ball.y += ball.speed;
+
+  if (ball.y > ball.endY) {
+    ball.resetTimer = 45;
+  }
+}
+
 const keys = {
   ArrowLeft: false,
   ArrowRight: false,
@@ -372,13 +404,16 @@ function renderGround() {
   drawBoundaryAndCircles();
   drawPitch();
   drawWickets(CX, CY - 96);
-  drawCricketBall(CX + 12, CY + 54);
+  if (ball.resetTimer === 0) {
+    drawCricketBall(ball.x, ball.y, ball.radius);
+  }
   drawBatsman(batsman.x, batsman.y);
   drawWickets(CX, CY + 96);
 }
 
 function gameLoop() {
   updateBatsman();
+  updateBall();
   renderGround();
   requestAnimationFrame(gameLoop);
 }
