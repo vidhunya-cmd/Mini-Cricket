@@ -405,6 +405,7 @@ function resetBall() {
 function triggerSwing() {
   if (batsman.swingTimer === 0) {
     batsman.swingTimer = batsman.swingDuration;
+    playBatSwingSound();
   }
 }
 
@@ -413,6 +414,71 @@ const wicketsEl = document.getElementById('wicketsValue');
 const ballsEl = document.getElementById('ballsValue');
 const lastBallEl = document.getElementById('lastBallValue');
 const timerEl = document.getElementById('timerValue');
+
+let audioCtx = null;
+
+function ensureAudio() {
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) {
+      audioCtx = new AudioContextClass();
+    }
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+}
+
+function playBatSwingSound() {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(220, now);
+  osc.frequency.exponentialRampToValueAtTime(95, now + 0.1);
+  gain.gain.setValueAtTime(0.08, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + 0.11);
+}
+
+function playBallHitSound() {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(520, now);
+  osc.frequency.exponentialRampToValueAtTime(160, now + 0.08);
+  gain.gain.setValueAtTime(0.24, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + 0.1);
+}
+
+function playWicketSound() {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  [360, 290, 210].forEach((freq, i) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    const start = now + i * 0.055;
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(freq, start);
+    osc.frequency.exponentialRampToValueAtTime(110, start + 0.09);
+    gain.gain.setValueAtTime(0.11, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.1);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(start);
+    osc.stop(start + 0.11);
+  });
+}
 
 const ROUND_DURATION = 60;
 const STARTING_WICKETS = 3;
@@ -514,6 +580,7 @@ function checkBatHit() {
   // Hit window in front of the batsman while the bat is swinging
   if (Math.abs(dx) <= 30 && dy >= -28 && dy <= 18) {
     ball.hit = true;
+    playBallHitSound();
     gameState.balls += 1;
     updateScoreboard('HIT');
 
@@ -586,6 +653,7 @@ function checkWicketHit() {
   const hitY = ball.y >= stumpBaseY - 14 && ball.y <= stumpBaseY + 2;
 
   if (hitX && hitY) {
+    playWicketSound();
     gameState.wickets = Math.max(0, gameState.wickets - 1);
     gameState.balls += 1;
     updateScoreboard('W');
@@ -641,6 +709,7 @@ const keys = {
 };
 
 window.addEventListener('keydown', (event) => {
+  ensureAudio();
   if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
     event.preventDefault();
     keys[event.key] = true;
