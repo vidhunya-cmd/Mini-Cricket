@@ -745,7 +745,7 @@ function updateBall() {
   ball.x += ball.vx;
   ball.y += ball.vy;
 
-  if (checkWicketHit()) {
+  if (checkWicketHit() || checkObstacleHit()) {
     return;
   }
 
@@ -827,6 +827,79 @@ function getBatSwingAngle() {
   return Math.sin(progress * Math.PI) * -2.1;
 }
 
+const OBSTACLES = [
+  { x: CX - 130, y: CY - 58, minX: CX - 210, maxX: CX - 50, speed: 2.1, dir: 1, radius: 13 },
+  { x: CX, y: CY - 108, minX: CX - 95, maxX: CX + 95, speed: 2.6, dir: -1, radius: 13 },
+  { x: CX + 130, y: CY - 58, minX: CX + 50, maxX: CX + 210, speed: 2.1, dir: 1, radius: 13 },
+];
+
+function updateObstacles() {
+  if (currentLevelNumber !== 3) return;
+  OBSTACLES.forEach((obs) => {
+    obs.x += obs.speed * obs.dir;
+    if (obs.x <= obs.minX) {
+      obs.x = obs.minX;
+      obs.dir = 1;
+    } else if (obs.x >= obs.maxX) {
+      obs.x = obs.maxX;
+      obs.dir = -1;
+    }
+  });
+}
+
+function drawObstacles() {
+  if (currentLevelNumber !== 3) return;
+  OBSTACLES.forEach((obs) => {
+    ctx.save();
+    ctx.translate(obs.x, obs.y);
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(2, 10, 11, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Fielder body (red jersey)
+    ctx.fillStyle = '#c94a38';
+    ctx.strokeStyle = '#6e1f14';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, obs.radius - 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Cap / helmet top
+    ctx.fillStyle = '#f8f0d8';
+    ctx.beginPath();
+    ctx.arc(0, -3, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  });
+}
+
+function checkObstacleHit() {
+  if (currentLevelNumber !== 3 || !ball.hit || ball.scored || ball.resetTimer > 0) {
+    return false;
+  }
+
+  for (const obs of OBSTACLES) {
+    const dx = ball.x - obs.x;
+    const dy = ball.y - obs.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= obs.radius + ball.radius) {
+      ball.scored = true;
+      ball.vx = 0;
+      ball.vy = 0;
+      ball.resetTimer = 45;
+      updateScoreboard('0');
+      showFeedback('BLOCKED!', '#ff5c5c', 65);
+      return true;
+    }
+  }
+  return false;
+}
+
 function renderGround() {
   ctx.clearRect(0, 0, W, H);
   drawOutfield();
@@ -834,6 +907,7 @@ function renderGround() {
   drawBoundaryAndCircles();
   drawPitch();
   drawWickets(CX, CY - 96);
+  drawObstacles();
   if (ball.resetTimer === 0) {
     drawCricketBall(ball.x, ball.y, ball.radius);
   }
@@ -864,6 +938,7 @@ function updateTimer(now) {
 function gameLoop(now = performance.now()) {
   updateTimer(now);
   if (!gameState.roundOver) {
+    updateObstacles();
     updateBatsman();
     updateBall();
   }
