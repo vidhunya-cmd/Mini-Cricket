@@ -183,12 +183,113 @@ function drawWickets(centerX, baseY) {
   ctx.strokeRect(centerX + 1, baseY - stumpHeight - 2.5, 9, 2.5);
 }
 
+function drawBatsman(x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Ground shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+  ctx.beginPath();
+  ctx.ellipse(2, 16, 13, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Legs with white batting pads
+  ctx.fillStyle = '#f4f6f8';
+  ctx.strokeStyle = '#9aa5b1';
+  ctx.lineWidth = 1;
+  // Back pad
+  ctx.beginPath();
+  ctx.roundRect(-8, 1, 7, 14, 2);
+  ctx.fill();
+  ctx.stroke();
+  // Front pad
+  ctx.beginPath();
+  ctx.roundRect(1, 2, 7, 14, 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Torso (team jersey)
+  ctx.fillStyle = '#1e5aa8';
+  ctx.strokeStyle = '#0f3669';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(-9, -15, 18, 18, 4);
+  ctx.fill();
+  ctx.stroke();
+
+  // Jersey collar / stripe accent
+  ctx.fillStyle = '#f5b942';
+  ctx.fillRect(-3, -15, 6, 4);
+  ctx.fillRect(-9, -6, 18, 2.5);
+
+  // Cricket bat (angled in batting stance)
+  ctx.save();
+  ctx.translate(9, -4);
+  ctx.rotate(0.45);
+  // Handle
+  ctx.fillStyle = '#222';
+  ctx.fillRect(-1.5, -10, 3, 10);
+  // Blade
+  ctx.fillStyle = '#d9b37c';
+  ctx.strokeStyle = '#8a6636';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(-3.5, 0, 7, 22, 1.5);
+  ctx.fill();
+  ctx.stroke();
+  // Bat grip / sweet spot stripe
+  ctx.fillStyle = '#c94a38';
+  ctx.fillRect(-3.5, 6, 7, 2.5);
+  ctx.restore();
+
+  // Arms / gloves holding bat
+  ctx.strokeStyle = '#1e5aa8';
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(7, -11);
+  ctx.lineTo(10, -4);
+  ctx.moveTo(-7, -11);
+  ctx.lineTo(5, -5);
+  ctx.stroke();
+
+  // White batting gloves
+  ctx.fillStyle = '#f4f6f8';
+  ctx.beginPath();
+  ctx.arc(10, -4, 3, 0, Math.PI * 2);
+  ctx.arc(6, -5, 2.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Head & helmet
+  ctx.fillStyle = '#163f78';
+  ctx.beginPath();
+  ctx.arc(0, -23, 8.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Helmet stripe
+  ctx.fillStyle = '#f5b942';
+  ctx.fillRect(-1.5, -31.5, 3, 10);
+
+  // Visor / grille
+  ctx.fillStyle = '#0d264a';
+  ctx.fillRect(-6.5, -23, 13, 3.5);
+  ctx.strokeStyle = '#d9e2ec';
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(-5, -20.5);
+  ctx.lineTo(5, -20.5);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 function renderGround() {
   ctx.clearRect(0, 0, W, H);
   drawOutfield();
   drawBoundaryAndCircles();
   drawPitch();
   drawWickets(CX, CY - 96);
+  drawBatsman(CX - 20, CY + 78);
   drawWickets(CX, CY + 96);
 }
 
