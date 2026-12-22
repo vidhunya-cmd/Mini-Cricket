@@ -415,13 +415,15 @@ const lastBallEl = document.getElementById('lastBallValue');
 const timerEl = document.getElementById('timerValue');
 
 const ROUND_DURATION = 60;
+const STARTING_WICKETS = 3;
 
 const gameState = {
   runs: 0,
-  wickets: 0,
+  wickets: STARTING_WICKETS,
   balls: 0,
   timeLeft: ROUND_DURATION,
   roundOver: false,
+  endReason: "TIME'S UP!",
   feedbackText: '',
   feedbackColor: '#f5b942',
   feedbackTimer: 0,
@@ -441,10 +443,11 @@ function updateScoreboard(lastBallLabel) {
 
 function restartRound() {
   gameState.runs = 0;
-  gameState.wickets = 0;
+  gameState.wickets = STARTING_WICKETS;
   gameState.balls = 0;
   gameState.timeLeft = ROUND_DURATION;
   gameState.roundOver = false;
+  gameState.endReason = "TIME'S UP!";
   gameState.feedbackText = '';
   gameState.feedbackTimer = 0;
   batsman.x = CX - 20;
@@ -462,9 +465,9 @@ function drawRoundOver() {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  ctx.fillStyle = '#f5b942';
+  ctx.fillStyle = gameState.endReason === 'ALL OUT!' ? '#ff5c5c' : '#f5b942';
   ctx.font = 'bold 34px "Segoe UI", Arial, sans-serif';
-  ctx.fillText("TIME'S UP!", CX, CY - 46);
+  ctx.fillText(gameState.endReason, CX, CY - 46);
 
   ctx.fillStyle = '#f4f7f4';
   ctx.font = '18px "Segoe UI", Arial, sans-serif';
@@ -574,6 +577,31 @@ function checkScoringZone() {
   }
 }
 
+function checkWicketHit() {
+  if (ball.hit || ball.resetTimer > 0) return false;
+
+  const stumpCenterX = CX;
+  const stumpBaseY = CY + 96;
+  const hitX = Math.abs(ball.x - stumpCenterX) <= 13;
+  const hitY = ball.y >= stumpBaseY - 14 && ball.y <= stumpBaseY + 2;
+
+  if (hitX && hitY) {
+    gameState.wickets = Math.max(0, gameState.wickets - 1);
+    gameState.balls += 1;
+    updateScoreboard('W');
+    showFeedback('WICKET!', '#ff5c5c', 80);
+    ball.resetTimer = 50;
+
+    if (gameState.wickets === 0) {
+      gameState.roundOver = true;
+      gameState.endReason = 'ALL OUT!';
+    }
+    return true;
+  }
+
+  return false;
+}
+
 function updateBall() {
   if (ball.resetTimer > 0) {
     ball.resetTimer -= 1;
@@ -585,6 +613,10 @@ function updateBall() {
 
   ball.x += ball.vx;
   ball.y += ball.vy;
+
+  if (checkWicketHit()) {
+    return;
+  }
 
   checkScoringZone();
 
@@ -687,6 +719,7 @@ function updateTimer(now) {
 
   if (gameState.timeLeft === 0) {
     gameState.roundOver = true;
+    gameState.endReason = "TIME'S UP!";
   }
 }
 
@@ -700,4 +733,5 @@ function gameLoop(now = performance.now()) {
   requestAnimationFrame(gameLoop);
 }
 
+updateScoreboard('-');
 gameLoop();
