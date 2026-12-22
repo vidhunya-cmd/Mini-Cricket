@@ -324,6 +324,48 @@ function drawCricketBall(x, y, radius = 6.5) {
   ctx.restore();
 }
 
+const PITCH_WIDTH = 74;
+const PITCH_LEFT = CX - PITCH_WIDTH / 2;
+const PITCH_RIGHT = CX + PITCH_WIDTH / 2;
+
+const batsman = {
+  x: CX - 20,
+  y: CY + 78,
+  speed: 3.5,
+  halfWidth: 11,
+};
+
+const keys = {
+  ArrowLeft: false,
+  ArrowRight: false,
+};
+
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    event.preventDefault();
+    keys[event.key] = true;
+  }
+});
+
+window.addEventListener('keyup', (event) => {
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    keys[event.key] = false;
+  }
+});
+
+function updateBatsman() {
+  if (keys.ArrowLeft) {
+    batsman.x -= batsman.speed;
+  }
+  if (keys.ArrowRight) {
+    batsman.x += batsman.speed;
+  }
+
+  const minX = PITCH_LEFT + batsman.halfWidth;
+  const maxX = PITCH_RIGHT - batsman.halfWidth;
+  batsman.x = Math.max(minX, Math.min(maxX, batsman.x));
+}
+
 function renderGround() {
   ctx.clearRect(0, 0, W, H);
   drawOutfield();
@@ -331,8 +373,14 @@ function renderGround() {
   drawPitch();
   drawWickets(CX, CY - 96);
   drawCricketBall(CX + 12, CY + 54);
-  drawBatsman(CX - 20, CY + 78);
+  drawBatsman(batsman.x, batsman.y);
   drawWickets(CX, CY + 96);
 }
 
-renderGround();
+function gameLoop() {
+  updateBatsman();
+  renderGround();
+  requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
