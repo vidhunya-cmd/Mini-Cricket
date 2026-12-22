@@ -85,6 +85,23 @@ const LEVELS = {
       { label: '2', runs: 2, startAngle: Math.PI * 1.78, endAngle: Math.PI * 1.88, color: 'rgba(90, 200, 250, 0.22)', border: 'rgba(90, 200, 250, 0.85)' },
     ],
   },
+  4: {
+    name: 'Level 4 · Legend',
+    duration: 30,
+    ballSpeed: 4.3,
+    lineSpread: 40,
+    swingMax: 1.05,
+    hitRangeX: 22,
+    hitMinY: -20,
+    hitMaxY: 13,
+    zones: [
+      { label: '2', runs: 2, startAngle: Math.PI * 1.14, endAngle: Math.PI * 1.21, color: 'rgba(90, 200, 250, 0.22)', border: 'rgba(90, 200, 250, 0.85)' },
+      { label: '4', runs: 4, startAngle: Math.PI * 1.33, endAngle: Math.PI * 1.37, color: 'rgba(92, 242, 122, 0.26)', border: 'rgba(92, 242, 122, 0.95)' },
+      { label: '6', runs: 6, startAngle: Math.PI * 1.48, endAngle: Math.PI * 1.52, color: 'rgba(245, 185, 66, 0.32)', border: 'rgba(245, 185, 66, 0.98)' },
+      { label: '4', runs: 4, startAngle: Math.PI * 1.63, endAngle: Math.PI * 1.67, color: 'rgba(92, 242, 122, 0.26)', border: 'rgba(92, 242, 122, 0.95)' },
+      { label: '2', runs: 2, startAngle: Math.PI * 1.79, endAngle: Math.PI * 1.86, color: 'rgba(90, 200, 250, 0.22)', border: 'rgba(90, 200, 250, 0.85)' },
+    ],
+  },
 };
 
 let currentLevelNumber = 1;
@@ -604,7 +621,7 @@ function drawRoundOver() {
 
   ctx.fillStyle = '#b7cbbd';
   ctx.font = '15px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('Press R to Restart  ·  Press 1, 2 or 3 to Switch Level', CX, CY + 46);
+  ctx.fillText('Press R to Restart  ·  Press 1–4 to Switch Level', CX, CY + 46);
   ctx.restore();
 }
 
@@ -787,6 +804,8 @@ window.addEventListener('keydown', (event) => {
     setLevel(2);
   } else if (event.key === '3') {
     setLevel(3);
+  } else if (event.key === '4') {
+    setLevel(4);
   }
 });
 
@@ -834,9 +853,10 @@ const OBSTACLES = [
 ];
 
 function updateObstacles() {
-  if (currentLevelNumber !== 3) return;
+  if (currentLevelNumber < 3) return;
+  const speedScale = currentLevelNumber === 4 ? 1.35 : 1;
   OBSTACLES.forEach((obs) => {
-    obs.x += obs.speed * obs.dir;
+    obs.x += obs.speed * speedScale * obs.dir;
     if (obs.x <= obs.minX) {
       obs.x = obs.minX;
       obs.dir = 1;
@@ -848,7 +868,7 @@ function updateObstacles() {
 }
 
 function drawObstacles() {
-  if (currentLevelNumber !== 3) return;
+  if (currentLevelNumber < 3) return;
   OBSTACLES.forEach((obs) => {
     ctx.save();
     ctx.translate(obs.x, obs.y);
@@ -879,7 +899,7 @@ function drawObstacles() {
 }
 
 function checkObstacleHit() {
-  if (currentLevelNumber !== 3 || !ball.hit || ball.scored || ball.resetTimer > 0) {
+  if (currentLevelNumber < 3 || !ball.hit || ball.scored || ball.resetTimer > 0) {
     return false;
   }
 
