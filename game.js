@@ -283,12 +283,54 @@ function drawBatsman(x, y) {
   ctx.restore();
 }
 
+function drawCricketBall(x, y, radius = 6.5) {
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Ground shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+  ctx.beginPath();
+  ctx.ellipse(1.5, radius - 0.5, radius * 0.95, radius * 0.42, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Red leather sphere
+  const ballGrad = ctx.createRadialGradient(-2, -2, 1, 0, 0, radius);
+  ballGrad.addColorStop(0, '#ff5c5c');
+  ballGrad.addColorStop(0.5, '#c62828');
+  ballGrad.addColorStop(1, '#7a1111');
+  ctx.fillStyle = ballGrad;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Crisp stitched seam
+  ctx.save();
+  ctx.rotate(-0.55);
+  ctx.strokeStyle = 'rgba(255, 248, 232, 0.92)';
+  ctx.lineWidth = 1.2;
+  ctx.setLineDash([2, 1.5]);
+  ctx.beginPath();
+  ctx.ellipse(0, 0, radius * 0.95, radius * 0.32, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  // Specular highlight
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+  ctx.beginPath();
+  ctx.arc(-radius * 0.32, -radius * 0.32, radius * 0.24, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
 function renderGround() {
   ctx.clearRect(0, 0, W, H);
   drawOutfield();
   drawBoundaryAndCircles();
   drawPitch();
   drawWickets(CX, CY - 96);
+  drawCricketBall(CX + 12, CY + 54);
   drawBatsman(CX - 20, CY + 78);
   drawWickets(CX, CY + 96);
 }
