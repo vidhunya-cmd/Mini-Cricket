@@ -34,6 +34,47 @@ function drawOutfield() {
   ctx.fillRect(0, 0, W, H);
 }
 
+const SCORING_ZONES = [
+  { label: '2', runs: 2, startAngle: Math.PI, endAngle: Math.PI * 1.24, color: 'rgba(90, 200, 250, 0.24)', border: 'rgba(90, 200, 250, 0.85)' },
+  { label: '4', runs: 4, startAngle: Math.PI * 1.24, endAngle: Math.PI * 1.42, color: 'rgba(92, 242, 122, 0.24)', border: 'rgba(92, 242, 122, 0.85)' },
+  { label: '6', runs: 6, startAngle: Math.PI * 1.42, endAngle: Math.PI * 1.58, color: 'rgba(245, 185, 66, 0.28)', border: 'rgba(245, 185, 66, 0.95)' },
+  { label: '4', runs: 4, startAngle: Math.PI * 1.58, endAngle: Math.PI * 1.76, color: 'rgba(92, 242, 122, 0.24)', border: 'rgba(92, 242, 122, 0.85)' },
+  { label: '2', runs: 2, startAngle: Math.PI * 1.76, endAngle: Math.PI * 2, color: 'rgba(90, 200, 250, 0.24)', border: 'rgba(90, 200, 250, 0.85)' },
+];
+
+function drawScoringZones() {
+  const outerRx = 365;
+  const outerRy = 193;
+  const innerRx = 290;
+  const innerRy = 152;
+
+  SCORING_ZONES.forEach((zone) => {
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(CX, CY, outerRx, outerRy, 0, zone.startAngle, zone.endAngle);
+    ctx.ellipse(CX, CY, innerRx, innerRy, 0, zone.endAngle, zone.startAngle, true);
+    ctx.closePath();
+
+    ctx.fillStyle = zone.color;
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = zone.border;
+    ctx.stroke();
+
+    // Label in the center of each zone wedge
+    const midAngle = (zone.startAngle + zone.endAngle) / 2;
+    const lx = CX + Math.cos(midAngle) * ((outerRx + innerRx) / 2);
+    const ly = CY + Math.sin(midAngle) * ((outerRy + innerRy) / 2);
+
+    ctx.font = 'bold 14px "Segoe UI", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(zone.label, lx, ly);
+    ctx.restore();
+  });
+}
+
 function drawBoundaryAndCircles() {
   const outerRx = 368;
   const outerRy = 196;
@@ -345,6 +386,7 @@ const ball = {
   vx: 0,
   vy: 2.2,
   hit: false,
+  scored: false,
   startY: CY - 82,
   endY: CY + 130,
   resetTimer: 0,
@@ -356,6 +398,7 @@ function resetBall() {
   ball.vx = 0;
   ball.vy = ball.speed;
   ball.hit = false;
+  ball.scored = false;
   ball.resetTimer = 0;
 }
 
@@ -434,33 +477,53 @@ function checkBatHit() {
     let color = '#ff9f43';
 
     if (timingError <= 5) {
-      runs = 6;
       power = 7.4;
-      label = 'PERFECT! 6';
+      label = 'PERFECT HIT!';
       color = '#f5b942';
     } else if (timingError <= 11) {
-      runs = 4;
       power = 6.2;
-      label = 'GOOD! 4';
+      label = 'GOOD HIT!';
       color = '#5cf27a';
     } else if (timingError <= 17) {
-      runs = 2;
       power = 4.6;
-      label = 'OKAY! 2';
+      label = 'OKAY HIT';
       color = '#f4f7f4';
     } else {
-      runs = 1;
       power = 3.2;
-      label = 'POOR! 1';
+      label = 'WEAK HIT';
       color = '#ff9f43';
     }
 
-    gameState.runs += runs;
-    updateScoreboard(`${runs}`);
     showFeedback(label, color);
 
     ball.vx = dx * 0.22 + (Math.random() * 1.4 - 0.7);
     ball.vy = -power;
+  }
+}
+
+function checkScoringZone() {
+  if (!ball.hit || ball.scored) return;
+
+  // Normalize position relative to the inner scoring ring
+  const nx = (ball.x - CX) / 290;
+  const ny = (ball.y - CY) / 152;
+  const distSq = nx * nx + ny * ny;
+
+  if (distSq >= 1) {
+    let angle = Math.atan2(ball.y - CY, ball.x - CX);
+    if (angle < 0) angle += Math.PI * 2;
+
+    const matchedZone = SCORING_ZONES.find(
+      (z) => angle >= z.startAngle && angle < z.endAngle
+    );
+
+    const runs = matchedZone ? matchedZone.runs : 1;
+    const color = matchedZone ? matchedZone.border : '#ff9f43';
+
+    ball.scored = true;
+    gameState.runs += runs;
+    updateScoreboard(`${runs}`);
+    showFeedback(`+${runs} ${runs === 1 ? 'RUN' : 'RUNS'}!`, color);
   }
 }
 
@@ -475,6 +538,8 @@ function updateBall() {
 
   ball.x += ball.vx;
   ball.y += ball.vy;
+
+  checkScoringZone();
 
   // Reset after a hit leaves the field or a missed ball passes the crease
   if (
@@ -542,6 +607,7 @@ function getBatSwingAngle() {
 function renderGround() {
   ctx.clearRect(0, 0, W, H);
   drawOutfield();
+  drawScoringZones();
   drawBoundaryAndCircles();
   drawPitch();
   drawWickets(CX, CY - 96);
