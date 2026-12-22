@@ -183,7 +183,7 @@ function drawWickets(centerX, baseY) {
   ctx.strokeRect(centerX + 1, baseY - stumpHeight - 2.5, 9, 2.5);
 }
 
-function drawBatsman(x, y) {
+function drawBatsman(x, y, swingAngle = 0) {
   ctx.save();
   ctx.translate(x, y);
 
@@ -222,10 +222,10 @@ function drawBatsman(x, y) {
   ctx.fillRect(-3, -15, 6, 4);
   ctx.fillRect(-9, -6, 18, 2.5);
 
-  // Cricket bat (angled in batting stance)
+  // Cricket bat (angled in batting stance, swings on Space)
   ctx.save();
   ctx.translate(9, -4);
-  ctx.rotate(0.45);
+  ctx.rotate(0.45 + swingAngle);
   // Handle
   ctx.fillStyle = '#222';
   ctx.fillRect(-1.5, -10, 3, 10);
@@ -333,6 +333,8 @@ const batsman = {
   y: CY + 78,
   speed: 3.5,
   halfWidth: 11,
+  swingTimer: 0,
+  swingDuration: 18,
 };
 
 const ball = {
@@ -340,6 +342,9 @@ const ball = {
   y: CY - 82,
   radius: 6.5,
   speed: 2.2,
+  vx: 0,
+  vy: 2.2,
+  hit: false,
   startY: CY - 82,
   endY: CY + 130,
   resetTimer: 0,
@@ -348,7 +353,30 @@ const ball = {
 function resetBall() {
   ball.x = CX + (Math.random() * 28 - 14);
   ball.y = ball.startY;
+  ball.vx = 0;
+  ball.vy = ball.speed;
+  ball.hit = false;
   ball.resetTimer = 0;
+}
+
+function triggerSwing() {
+  if (batsman.swingTimer === 0) {
+    batsman.swingTimer = batsman.swingDuration;
+  }
+}
+
+function checkBatHit() {
+  if (ball.hit || ball.resetTimer > 0) return;
+
+  const dx = ball.x - batsman.x;
+  const dy = ball.y - batsman.y;
+
+  // Hit window in front of the batsman while the bat is swinging
+  if (Math.abs(dx) <= 30 && dy >= -28 && dy <= 18) {
+    ball.hit = true;
+    ball.vx = dx * 0.22 + (Math.random() * 1.4 - 0.7);
+    ball.vy = -(5.5 + Math.random() * 2.2);
+  }
 }
 
 function updateBall() {
@@ -360,9 +388,16 @@ function updateBall() {
     return;
   }
 
-  ball.y += ball.speed;
+  ball.x += ball.vx;
+  ball.y += ball.vy;
 
-  if (ball.y > ball.endY) {
+  // Reset after a hit leaves the field or a missed ball passes the crease
+  if (
+    ball.y > ball.endY ||
+    ball.y < -20 ||
+    ball.x < -20 ||
+    ball.x > W + 20
+  ) {
     ball.resetTimer = 45;
   }
 }
@@ -376,6 +411,9 @@ window.addEventListener('keydown', (event) => {
   if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
     event.preventDefault();
     keys[event.key] = true;
+  } else if (event.code === 'Space') {
+    event.preventDefault();
+    triggerSwing();
   }
 });
 
@@ -396,6 +434,20 @@ function updateBatsman() {
   const minX = PITCH_LEFT + batsman.halfWidth;
   const maxX = PITCH_RIGHT - batsman.halfWidth;
   batsman.x = Math.max(minX, Math.min(maxX, batsman.x));
+
+  if (batsman.swingTimer > 0) {
+    batsman.swingTimer -= 1;
+    // Check collision during the active middle of the swing
+    if (batsman.swingTimer > 4 && batsman.swingTimer < batsman.swingDuration - 2) {
+      checkBatHit();
+    }
+  }
+}
+
+function getBatSwingAngle() {
+  if (batsman.swingTimer === 0) return 0;
+  const progress = 1 - batsman.swingTimer / batsman.swingDuration;
+  return Math.sin(progress * Math.PI) * -2.1;
 }
 
 function renderGround() {
@@ -407,7 +459,7 @@ function renderGround() {
   if (ball.resetTimer === 0) {
     drawCricketBall(ball.x, ball.y, ball.radius);
   }
-  drawBatsman(batsman.x, batsman.y);
+  drawBatsman(batsman.x, batsman.y, getBatSwingAngle());
   drawWickets(CX, CY + 96);
 }
 
