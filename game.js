@@ -56,6 +56,7 @@ const LEVELS = {
     duration: 40,
     ballSpeed: 2.8,
     lineSpread: 32,
+    swingMax: 0,
     hitRangeX: 28,
     hitMinY: -24,
     hitMaxY: 16,
@@ -65,6 +66,23 @@ const LEVELS = {
       { label: '6', runs: 6, startAngle: Math.PI * 1.46, endAngle: Math.PI * 1.54, color: 'rgba(245, 185, 66, 0.28)', border: 'rgba(245, 185, 66, 0.95)' },
       { label: '4', runs: 4, startAngle: Math.PI * 1.62, endAngle: Math.PI * 1.70, color: 'rgba(92, 242, 122, 0.22)', border: 'rgba(92, 242, 122, 0.85)' },
       { label: '2', runs: 2, startAngle: Math.PI * 1.76, endAngle: Math.PI * 1.92, color: 'rgba(90, 200, 250, 0.22)', border: 'rgba(90, 200, 250, 0.85)' },
+    ],
+  },
+  3: {
+    name: 'Level 3 · Champion',
+    duration: 35,
+    ballSpeed: 3.6,
+    lineSpread: 36,
+    swingMax: 0.75, // Incoming ball curves/changes direction horizontally
+    hitRangeX: 25,
+    hitMinY: -22,
+    hitMaxY: 14,
+    zones: [
+      { label: '2', runs: 2, startAngle: Math.PI * 1.12, endAngle: Math.PI * 1.22, color: 'rgba(90, 200, 250, 0.22)', border: 'rgba(90, 200, 250, 0.85)' },
+      { label: '4', runs: 4, startAngle: Math.PI * 1.32, endAngle: Math.PI * 1.37, color: 'rgba(92, 242, 122, 0.24)', border: 'rgba(92, 242, 122, 0.9)' },
+      { label: '6', runs: 6, startAngle: Math.PI * 1.47, endAngle: Math.PI * 1.53, color: 'rgba(245, 185, 66, 0.30)', border: 'rgba(245, 185, 66, 0.95)' },
+      { label: '4', runs: 4, startAngle: Math.PI * 1.63, endAngle: Math.PI * 1.68, color: 'rgba(92, 242, 122, 0.24)', border: 'rgba(92, 242, 122, 0.9)' },
+      { label: '2', runs: 2, startAngle: Math.PI * 1.78, endAngle: Math.PI * 1.88, color: 'rgba(90, 200, 250, 0.22)', border: 'rgba(90, 200, 250, 0.85)' },
     ],
   },
 };
@@ -426,7 +444,8 @@ const ball = {
 function resetBall() {
   ball.x = CX + (Math.random() * currentLevel.lineSpread - currentLevel.lineSpread / 2);
   ball.y = ball.startY;
-  ball.vx = 0;
+  const maxSwing = currentLevel.swingMax || 0;
+  ball.vx = maxSwing > 0 ? Math.random() * maxSwing * 2 - maxSwing : 0;
   ball.vy = currentLevel.ballSpeed;
   ball.hit = false;
   ball.scored = false;
@@ -585,7 +604,7 @@ function drawRoundOver() {
 
   ctx.fillStyle = '#b7cbbd';
   ctx.font = '15px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('Press R to Restart  ·  Press 1 or 2 to Switch Level', CX, CY + 46);
+  ctx.fillText('Press R to Restart  ·  Press 1, 2 or 3 to Switch Level', CX, CY + 46);
   ctx.restore();
 }
 
@@ -766,6 +785,8 @@ window.addEventListener('keydown', (event) => {
     setLevel(1);
   } else if (event.key === '2') {
     setLevel(2);
+  } else if (event.key === '3') {
+    setLevel(3);
   }
 });
 
