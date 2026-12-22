@@ -408,9 +408,9 @@ function triggerSwing() {
   }
 }
 
-const scoreEl = document.getElementById('scoreValue');
-const oversEl = document.getElementById('oversValue');
+const runsEl = document.getElementById('runsValue');
 const wicketsEl = document.getElementById('wicketsValue');
+const ballsEl = document.getElementById('ballsValue');
 const lastBallEl = document.getElementById('lastBallValue');
 
 const gameState = {
@@ -423,12 +423,9 @@ const gameState = {
 };
 
 function updateScoreboard(lastBallLabel) {
-  const completedOvers = Math.floor(gameState.balls / 6);
-  const ballsInOver = gameState.balls % 6;
-
-  scoreEl.textContent = `${gameState.runs} / ${gameState.wickets}`;
-  oversEl.textContent = `${completedOvers}.${ballsInOver}`;
+  runsEl.textContent = `${gameState.runs}`;
   wicketsEl.textContent = `${gameState.wickets}`;
+  ballsEl.textContent = `${gameState.balls}`;
   if (lastBallLabel !== undefined) {
     lastBallEl.textContent = lastBallLabel;
   }
@@ -466,6 +463,7 @@ function checkBatHit() {
   if (Math.abs(dx) <= 30 && dy >= -28 && dy <= 18) {
     ball.hit = true;
     gameState.balls += 1;
+    updateScoreboard('HIT');
 
     // Measure shot timing against the sweet spot slightly in front of the batsman
     const sweetSpotOffset = -6;
@@ -548,6 +546,10 @@ function updateBall() {
     ball.x < -20 ||
     ball.x > W + 20
   ) {
+    if (!ball.hit) {
+      gameState.balls += 1;
+      updateScoreboard('0');
+    }
     ball.resetTimer = 45;
   }
 }
