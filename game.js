@@ -34,24 +34,44 @@ function drawOutfield() {
   ctx.fillRect(0, 0, W, H);
 }
 
-const LEVEL_1 = {
-  name: 'Level 1 · Beginner',
-  ballSpeed: 1.5,
-  lineSpread: 16, // Narrow horizontal spread (±8px) for beginner-friendly deliveries
-  hitRangeX: 36,
-  hitMinY: -32,
-  hitMaxY: 22,
-  zones: [
-    { label: '2', runs: 2, startAngle: Math.PI, endAngle: Math.PI * 1.32, color: 'rgba(90, 200, 250, 0.28)', border: 'rgba(90, 200, 250, 0.9)' },
-    { label: '4', runs: 4, startAngle: Math.PI * 1.32, endAngle: Math.PI * 1.44, color: 'rgba(92, 242, 122, 0.28)', border: 'rgba(92, 242, 122, 0.9)' },
-    { label: '6', runs: 6, startAngle: Math.PI * 1.44, endAngle: Math.PI * 1.56, color: 'rgba(245, 185, 66, 0.32)', border: 'rgba(245, 185, 66, 0.95)' },
-    { label: '4', runs: 4, startAngle: Math.PI * 1.56, endAngle: Math.PI * 1.68, color: 'rgba(92, 242, 122, 0.28)', border: 'rgba(92, 242, 122, 0.9)' },
-    { label: '2', runs: 2, startAngle: Math.PI * 1.68, endAngle: Math.PI * 2, color: 'rgba(90, 200, 250, 0.28)', border: 'rgba(90, 200, 250, 0.9)' },
-  ],
+const LEVELS = {
+  1: {
+    name: 'Level 1 · Beginner',
+    duration: 60,
+    ballSpeed: 1.5,
+    lineSpread: 16,
+    hitRangeX: 36,
+    hitMinY: -32,
+    hitMaxY: 22,
+    zones: [
+      { label: '2', runs: 2, startAngle: Math.PI, endAngle: Math.PI * 1.32, color: 'rgba(90, 200, 250, 0.28)', border: 'rgba(90, 200, 250, 0.9)' },
+      { label: '4', runs: 4, startAngle: Math.PI * 1.32, endAngle: Math.PI * 1.44, color: 'rgba(92, 242, 122, 0.28)', border: 'rgba(92, 242, 122, 0.9)' },
+      { label: '6', runs: 6, startAngle: Math.PI * 1.44, endAngle: Math.PI * 1.56, color: 'rgba(245, 185, 66, 0.32)', border: 'rgba(245, 185, 66, 0.95)' },
+      { label: '4', runs: 4, startAngle: Math.PI * 1.56, endAngle: Math.PI * 1.68, color: 'rgba(92, 242, 122, 0.28)', border: 'rgba(92, 242, 122, 0.9)' },
+      { label: '2', runs: 2, startAngle: Math.PI * 1.68, endAngle: Math.PI * 2, color: 'rgba(90, 200, 250, 0.28)', border: 'rgba(90, 200, 250, 0.9)' },
+    ],
+  },
+  2: {
+    name: 'Level 2 · Pro',
+    duration: 40,
+    ballSpeed: 2.8,
+    lineSpread: 32,
+    hitRangeX: 28,
+    hitMinY: -24,
+    hitMaxY: 16,
+    zones: [
+      { label: '2', runs: 2, startAngle: Math.PI * 1.08, endAngle: Math.PI * 1.24, color: 'rgba(90, 200, 250, 0.22)', border: 'rgba(90, 200, 250, 0.85)' },
+      { label: '4', runs: 4, startAngle: Math.PI * 1.30, endAngle: Math.PI * 1.38, color: 'rgba(92, 242, 122, 0.22)', border: 'rgba(92, 242, 122, 0.85)' },
+      { label: '6', runs: 6, startAngle: Math.PI * 1.46, endAngle: Math.PI * 1.54, color: 'rgba(245, 185, 66, 0.28)', border: 'rgba(245, 185, 66, 0.95)' },
+      { label: '4', runs: 4, startAngle: Math.PI * 1.62, endAngle: Math.PI * 1.70, color: 'rgba(92, 242, 122, 0.22)', border: 'rgba(92, 242, 122, 0.85)' },
+      { label: '2', runs: 2, startAngle: Math.PI * 1.76, endAngle: Math.PI * 1.92, color: 'rgba(90, 200, 250, 0.22)', border: 'rgba(90, 200, 250, 0.85)' },
+    ],
+  },
 };
 
-const currentLevel = LEVEL_1;
-const SCORING_ZONES = currentLevel.zones;
+let currentLevelNumber = 1;
+let currentLevel = LEVELS[currentLevelNumber];
+let SCORING_ZONES = currentLevel.zones;
 
 function drawScoringZones() {
   const outerRx = 365;
@@ -425,6 +445,7 @@ const wicketsEl = document.getElementById('wicketsValue');
 const ballsEl = document.getElementById('ballsValue');
 const lastBallEl = document.getElementById('lastBallValue');
 const timerEl = document.getElementById('timerValue');
+const levelLabelEl = document.getElementById('levelLabel');
 
 let audioCtx = null;
 
@@ -491,14 +512,13 @@ function playWicketSound() {
   });
 }
 
-const ROUND_DURATION = 60;
 const STARTING_WICKETS = 3;
 
 const gameState = {
   runs: 0,
   wickets: STARTING_WICKETS,
   balls: 0,
-  timeLeft: ROUND_DURATION,
+  timeLeft: currentLevel.duration,
   roundOver: false,
   endReason: "TIME'S UP!",
   feedbackText: '',
@@ -513,16 +533,25 @@ function updateScoreboard(lastBallLabel) {
   wicketsEl.textContent = `${gameState.wickets}`;
   ballsEl.textContent = `${gameState.balls}`;
   timerEl.textContent = `${Math.ceil(gameState.timeLeft)}s`;
+  levelLabelEl.textContent = currentLevel.name;
   if (lastBallLabel !== undefined) {
     lastBallEl.textContent = lastBallLabel;
   }
+}
+
+function setLevel(levelNumber) {
+  if (!LEVELS[levelNumber]) return;
+  currentLevelNumber = levelNumber;
+  currentLevel = LEVELS[levelNumber];
+  SCORING_ZONES = currentLevel.zones;
+  restartRound();
 }
 
 function restartRound() {
   gameState.runs = 0;
   gameState.wickets = STARTING_WICKETS;
   gameState.balls = 0;
-  gameState.timeLeft = ROUND_DURATION;
+  gameState.timeLeft = currentLevel.duration;
   gameState.roundOver = false;
   gameState.endReason = "TIME'S UP!";
   gameState.feedbackText = '';
@@ -556,7 +585,7 @@ function drawRoundOver() {
 
   ctx.fillStyle = '#b7cbbd';
   ctx.font = '15px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('Press R to Play Again', CX, CY + 46);
+  ctx.fillText('Press R to Restart  ·  Press 1 or 2 to Switch Level', CX, CY + 46);
   ctx.restore();
 }
 
@@ -733,6 +762,10 @@ window.addEventListener('keydown', (event) => {
     triggerSwing();
   } else if ((event.key === 'r' || event.key === 'R') && gameState.roundOver) {
     restartRound();
+  } else if (event.key === '1') {
+    setLevel(1);
+  } else if (event.key === '2') {
+    setLevel(2);
   }
 });
 
