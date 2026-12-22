@@ -499,6 +499,45 @@ const ballsEl = document.getElementById('ballsValue');
 const lastBallEl = document.getElementById('lastBallValue');
 const timerEl = document.getElementById('timerValue');
 const levelLabelEl = document.getElementById('levelLabel');
+const levelSelectOverlay = document.getElementById('levelSelectOverlay');
+const levelGridEl = document.getElementById('levelGrid');
+
+const STORAGE_KEY = 'miniCricketUnlockedLevel';
+let unlockedLevel = Math.min(5, Math.max(1, Number(localStorage.getItem(STORAGE_KEY)) || 1));
+
+function renderLevelSelect() {
+  levelGridEl.innerHTML = '';
+  for (let i = 1; i <= 5; i++) {
+    const level = LEVELS[i];
+    const isUnlocked = i <= unlockedLevel;
+    const btn = document.createElement('button');
+    btn.className = 'level-card';
+    btn.disabled = !isUnlocked;
+    btn.innerHTML = `
+      <span class="lvl-num">${i}</span>
+      <span class="lvl-name">${level.name.split('·')[1].trim()}</span>
+      <span class="lvl-meta">${level.duration}s · Spd ${level.ballSpeed}</span>
+      <span class="lvl-status">${isUnlocked ? 'Play' : 'Locked'}</span>
+    `;
+    if (isUnlocked) {
+      btn.addEventListener('click', () => {
+        setLevel(i);
+      });
+    }
+    levelGridEl.appendChild(btn);
+  }
+}
+
+function showLevelSelect() {
+  gameState.showLevelSelect = true;
+  levelSelectOverlay.classList.remove('hidden');
+  renderLevelSelect();
+}
+
+function hideLevelSelect() {
+  gameState.showLevelSelect = false;
+  levelSelectOverlay.classList.add('hidden');
+}
 
 let audioCtx = null;
 
@@ -573,6 +612,7 @@ const gameState = {
   balls: 0,
   timeLeft: currentLevel.duration,
   roundOver: false,
+  showLevelSelect: true,
   endReason: "TIME'S UP!",
   feedbackText: '',
   feedbackColor: '#f5b942',
@@ -593,10 +633,11 @@ function updateScoreboard(lastBallLabel) {
 }
 
 function setLevel(levelNumber) {
-  if (!LEVELS[levelNumber]) return;
+  if (!LEVELS[levelNumber] || levelNumber > unlockedLevel) return;
   currentLevelNumber = levelNumber;
   currentLevel = LEVELS[levelNumber];
   SCORING_ZONES = currentLevel.zones;
+  hideLevelSelect();
   restartRound();
 }
 
@@ -638,7 +679,7 @@ function drawRoundOver() {
 
   ctx.fillStyle = '#b7cbbd';
   ctx.font = '15px "Segoe UI", Arial, sans-serif';
-  ctx.fillText('Press R to Restart  ·  Press 1–5 to Switch Level', CX, CY + 46);
+  ctx.fillText('Press R to Restart  ·  Press L for Levels', CX, CY + 46);
   ctx.restore();
 }
 
@@ -807,6 +848,16 @@ const keys = {
 
 window.addEventListener('keydown', (event) => {
   ensureAudio();
+  if (event.key === 'l' || event.key === 'L') {
+    showLevelSelect();
+    return;
+  }
+  if (gameState.showLevelSelect) {
+    if (['1', '2', '3', '4', '5'].includes(event.key)) {
+      setLevel(Number(event.key));
+    }
+    return;
+  }
   if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
     event.preventDefault();
     keys[event.key] = true;
@@ -815,16 +866,8 @@ window.addEventListener('keydown', (event) => {
     triggerSwing();
   } else if ((event.key === 'r' || event.key === 'R') && gameState.roundOver) {
     restartRound();
-  } else if (event.key === '1') {
-    setLevel(1);
-  } else if (event.key === '2') {
-    setLevel(2);
-  } else if (event.key === '3') {
-    setLevel(3);
-  } else if (event.key === '4') {
-    setLevel(4);
-  } else if (event.key === '5') {
-    setLevel(5);
+  } else if (['1', '2', '3', '4', '5'].includes(event.key)) {
+    setLevel(Number(event.key));
   }
 });
 
@@ -963,20 +1006,24 @@ function updateTimer(now) {
   const deltaSeconds = (now - lastTimestamp) / 1000;
   lastTimestamp = now;
 
-  if (gameState.roundOver) return;
+  if (gameState.roundOver || gameState.showLevelSelect) return;
 
   gameState.timeLeft = Math.max(0, gameState.timeLeft - deltaSeconds);
   timerEl.textContent = `${Math.ceil(gameState.timeLeft)}s`;
 
   if (gameState.timeLeft === 0) {
     gameState.roundOver = true;
-    gameState.endReason = "TIME'S UP!";
+    gameState.endReason = "LEVEL COMPLETE!";
+    if (currentLevelNumber === unlockedLevel && unlockedLevel < 5) {
+      unlockedLevel += 1;
+      localStorage.setItem(STORAGE_KEY, String(unlockedLevel));
+    }
   }
 }
 
 function gameLoop(now = performance.now()) {
   updateTimer(now);
-  if (!gameState.roundOver) {
+  if (!gameState.roundOver && !gameState.showLevelSelect) {
     updateObstacles();
     updateBatsman();
     updateBall();
@@ -986,4 +1033,5 @@ function gameLoop(now = performance.now()) {
 }
 
 updateScoreboard('-');
+renderLevelSelect();
 gameLoop();

@@ -119,6 +119,102 @@ h1 {
   height: 100%;
 }
 
+/* Level Selection Overlay */
+.level-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 24, 15, 0.88);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  z-index: 5;
+}
+
+.level-overlay.hidden {
+  display: none;
+}
+
+.level-overlay h2 {
+  font-size: 1.75rem;
+  color: #f5b942;
+  letter-spacing: 0.03em;
+}
+
+.overlay-subtitle {
+  font-size: 0.9rem;
+  color: #b7cbbd;
+  margin-bottom: 6px;
+}
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  width: 100%;
+  max-width: 720px;
+}
+
+.level-card {
+  background: rgba(24, 48, 32, 0.95);
+  border: 1px solid rgba(245, 185, 66, 0.55);
+  border-radius: 10px;
+  padding: 14px 10px;
+  color: #f4f7f4;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.level-card:hover:not(:disabled) {
+  transform: translateY(-3px);
+  border-color: #f5b942;
+  background: rgba(34, 68, 45, 0.98);
+}
+
+.level-card .lvl-num {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #f5b942;
+}
+
+.level-card .lvl-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.level-card .lvl-meta {
+  font-size: 0.72rem;
+  color: #9bb8a4;
+}
+
+.level-card .lvl-status {
+  margin-top: 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #5cf27a;
+}
+
+.level-card:disabled {
+  cursor: not-allowed;
+  opacity: 0.52;
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(16, 28, 20, 0.85);
+}
+
+.level-card:disabled .lvl-num,
+.level-card:disabled .lvl-status {
+  color: #9aa5b1;
+}
+
 @media (max-width: 600px) {
   .scoreboard {
     grid-template-columns: repeat(2, 1fr);
