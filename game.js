@@ -365,6 +365,54 @@ function triggerSwing() {
   }
 }
 
+const scoreEl = document.getElementById('scoreValue');
+const oversEl = document.getElementById('oversValue');
+const wicketsEl = document.getElementById('wicketsValue');
+const lastBallEl = document.getElementById('lastBallValue');
+
+const gameState = {
+  runs: 0,
+  wickets: 0,
+  balls: 0,
+  feedbackText: '',
+  feedbackColor: '#f5b942',
+  feedbackTimer: 0,
+};
+
+function updateScoreboard(lastBallLabel) {
+  const completedOvers = Math.floor(gameState.balls / 6);
+  const ballsInOver = gameState.balls % 6;
+
+  scoreEl.textContent = `${gameState.runs} / ${gameState.wickets}`;
+  oversEl.textContent = `${completedOvers}.${ballsInOver}`;
+  wicketsEl.textContent = `${gameState.wickets}`;
+  if (lastBallLabel !== undefined) {
+    lastBallEl.textContent = lastBallLabel;
+  }
+}
+
+function showFeedback(text, color = '#f5b942', duration = 70) {
+  gameState.feedbackText = text;
+  gameState.feedbackColor = color;
+  gameState.feedbackTimer = duration;
+}
+
+function drawFeedback() {
+  if (gameState.feedbackTimer <= 0 || !gameState.feedbackText) return;
+
+  const alpha = Math.min(1, gameState.feedbackTimer / 20);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.font = 'bold 20px "Segoe UI", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+  ctx.fillText(gameState.feedbackText, CX + 1.5, CY - 14 + 1.5);
+  ctx.fillStyle = gameState.feedbackColor;
+  ctx.fillText(gameState.feedbackText, CX, CY - 14);
+  ctx.restore();
+}
+
 function checkBatHit() {
   if (ball.hit || ball.resetTimer > 0) return;
 
@@ -374,8 +422,45 @@ function checkBatHit() {
   // Hit window in front of the batsman while the bat is swinging
   if (Math.abs(dx) <= 30 && dy >= -28 && dy <= 18) {
     ball.hit = true;
+    gameState.balls += 1;
+
+    // Measure shot timing against the sweet spot slightly in front of the batsman
+    const sweetSpotOffset = -6;
+    const timingError = Math.abs(dy - sweetSpotOffset);
+
+    let runs = 1;
+    let power = 3.2;
+    let label = '1 RUN';
+    let color = '#ff9f43';
+
+    if (timingError <= 5) {
+      runs = 6;
+      power = 7.4;
+      label = 'PERFECT! 6';
+      color = '#f5b942';
+    } else if (timingError <= 11) {
+      runs = 4;
+      power = 6.2;
+      label = 'GOOD! 4';
+      color = '#5cf27a';
+    } else if (timingError <= 17) {
+      runs = 2;
+      power = 4.6;
+      label = 'OKAY! 2';
+      color = '#f4f7f4';
+    } else {
+      runs = 1;
+      power = 3.2;
+      label = 'POOR! 1';
+      color = '#ff9f43';
+    }
+
+    gameState.runs += runs;
+    updateScoreboard(`${runs}`);
+    showFeedback(label, color);
+
     ball.vx = dx * 0.22 + (Math.random() * 1.4 - 0.7);
-    ball.vy = -(5.5 + Math.random() * 2.2);
+    ball.vy = -power;
   }
 }
 
@@ -442,6 +527,10 @@ function updateBatsman() {
       checkBatHit();
     }
   }
+
+  if (gameState.feedbackTimer > 0) {
+    gameState.feedbackTimer -= 1;
+  }
 }
 
 function getBatSwingAngle() {
@@ -461,6 +550,7 @@ function renderGround() {
   }
   drawBatsman(batsman.x, batsman.y, getBatSwingAngle());
   drawWickets(CX, CY + 96);
+  drawFeedback();
 }
 
 function gameLoop() {
