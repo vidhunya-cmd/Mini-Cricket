@@ -109,100 +109,14 @@ h1 {
   aspect-ratio: 16 / 9;
   border-radius: 12px;
   overflow: hidden;
-  background:
-    repeating-linear-gradient(
-      90deg,
-      rgba(255, 255, 255, 0.035) 0px,
-      rgba(255, 255, 255, 0.035) 38px,
-      rgba(0, 0, 0, 0.03) 38px,
-      rgba(0, 0, 0, 0.03) 76px
-    ),
-    radial-gradient(ellipse at center, #3fa34d 0%, #2d7d38 55%, #1e5926 100%);
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  background-color: #1e5926;
 }
 
-.boundary-ring {
-  position: absolute;
-  width: 92%;
-  height: 86%;
-  border-radius: 50%;
-  border: 3px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.18);
-  pointer-events: none;
-}
-
-.inner-circle {
-  position: absolute;
-  width: 56%;
-  height: 62%;
-  border-radius: 50%;
-  border: 2px dashed rgba(255, 255, 255, 0.45);
-  pointer-events: none;
-}
-
-/* Pitch */
-.pitch {
-  position: relative;
-  width: 11%;
-  min-width: 72px;
-  height: 54%;
-  background: linear-gradient(90deg, #c9ad7c 0%, #dfc79a 50%, #c9ad7c 100%);
-  border: 2px solid #b59763;
-  border-radius: 4px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
-  z-index: 1;
-}
-
-.crease {
-  position: absolute;
-  left: -14%;
-  width: 128%;
-  height: 2px;
-  background-color: rgba(255, 255, 255, 0.9);
-}
-
-.top-crease {
-  top: 16%;
-}
-
-.bottom-crease {
-  bottom: 16%;
-}
-
-.stumps {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 5px;
-}
-
-.stumps span {
-  width: 3px;
-  height: 12px;
-  background-color: #f8f1dc;
-  border: 1px solid #8a6d3b;
-  border-radius: 1px;
-}
-
-.top-stumps {
-  top: 10%;
-}
-
-.bottom-stumps {
-  bottom: 10%;
-}
-
-/* Canvas overlay ready for future gameplay */
+/* Canvas renders the full 2D cricket ground */
 #gameCanvas {
-  position: absolute;
-  inset: 0;
+  display: block;
   width: 100%;
   height: 100%;
-  z-index: 2;
-  pointer-events: none;
 }
 
 @media (max-width: 600px) {
