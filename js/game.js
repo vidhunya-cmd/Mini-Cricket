@@ -43,12 +43,62 @@
       this.selectedZoneIndex = 2;
       this.targetZone = null;
       this.guardedZoneIndices = new Set();
+      this.progress = this._loadProgress();
       this.lastTime = 0;
       this.running = false;
       this._rafId = 0;
 
       this._loop = this._loop.bind(this);
       this.loadLevel(0, true);
+    }
+
+    _loadProgress() {
+      const defaults = {
+        unlockedLevel: 1,
+        bestScores: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }
+      };
+      try {
+        const raw = window.localStorage.getItem("mini_cricket_progress_v1");
+        if (!raw) {
+          return defaults;
+        }
+        const parsed = JSON.parse(raw);
+        const unlocked = Math.max(
+          1,
+          Math.min(MC.LEVELS.length, Number(parsed.unlockedLevel) || 1)
+        );
+        const bestScores = Object.assign({}, defaults.bestScores);
+        if (parsed.bestScores && typeof parsed.bestScores === "object") {
+          for (let i = 1; i <= MC.LEVELS.length; i += 1) {
+            bestScores[i] = Math.max(0, Number(parsed.bestScores[i]) || 0);
+          }
+        }
+        return { unlockedLevel: unlocked, bestScores: bestScores };
+      } catch (err) {
+        return defaults;
+      }
+    }
+
+    _saveProgress() {
+      try {
+        window.localStorage.setItem(
+          "mini_cricket_progress_v1",
+          JSON.stringify(this.progress)
+        );
+      } catch (err) {
+        // Ignore storage errors (e.g. private browsing / quota)
+      }
+    }
+
+    _handleLevelSelectKeys() {
+      for (let i = 0; i < MC.LEVELS.length; i += 1) {
+        const code = "Digit" + (i + 1);
+        if (this.input.wasPressed(code) && i + 1 <= this.progress.unlockedLevel) {
+          this.loadLevel(i, false);
+          return true;
+        }
+      }
+      return false;
     }
 
     currentLevel() {
@@ -138,6 +188,10 @@
         return;
       }
 
+      if (this._handleLevelSelectKeys()) {
+        return;
+      }
+
       if (this.state === this.states.PAUSED) {
         return;
       }
@@ -155,6 +209,11 @@
       if (this.state === this.states.WIN || this.state === this.states.LOSE) {
         if (this.input.wasPressed("Enter")) {
           const nextIdx = (this.levelIndex + 1) % MC.LEVELS.length;
+          this.progress.unlockedLevel = Math.max(
+            this.progress.unlockedLevel,
+            nextIdx + 1
+          );
+          this._saveProgress();
           this.loadLevel(nextIdx, false);
         } else if (this.input.consumeAction()) {
           this.loadLevel(this.levelIndex, false);
@@ -492,6 +551,11 @@
       this.totalRuns += adjustedRuns;
       if (wicket) {
         this.wicketsLost += 1;
+      }
+      const lvlId = this.currentLevel().id;
+      if (this.runs > (this.progress.bestScores[lvlId] || 0)) {
+        this.progress.bestScores[lvlId] = this.runs;
+        this._saveProgress();
       }
       this.resultText = displayText;
       this.resultColor = color;
@@ -1109,6 +1173,20 @@
         ctx.font = "600 22px 'Segoe UI', system-ui, sans-serif";
         ctx.fillStyle = "#f8fafc";
         ctx.fillText(sub, W / 2, H / 2 + 34);
+
+        const bestParts = [];
+        for (let i = 0; i < MC.LEVELS.length; i += 1) {
+          const id = i + 1;
+          const unlocked = id <= this.progress.unlockedLevel;
+          bestParts.push(
+            unlocked
+              ? "[" + id + "] Best " + (this.progress.bestScores[id] || 0)
+              : "[" + id + "] Locked"
+          );
+        }
+        ctx.font = "600 14px 'Segoe UI', system-ui, sans-serif";
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillText(bestParts.join("   "), W / 2, H / 2 + 78);
         ctx.restore();
       }
     }
