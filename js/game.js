@@ -234,7 +234,9 @@
           ? lvl.slowSpeed
           : lvl.fastSpeed
         : lvl.bowlerSpeed;
-      const vz = 185 + Math.random() * 55;
+      const vz = lvl.lateBounce
+        ? 265 + Math.random() * 45
+        : 185 + Math.random() * 55;
 
       this.ball.x = MC.CONFIG.FIELD.CENTER_X + spread * 0.4;
       this.ball.y = MC.CONFIG.PITCH.BOWLER_Y;
@@ -292,6 +294,14 @@
     _updateBowling(dt) {
       this._updateAimZoneSelection();
       this.batsman.update(dt, this.input);
+
+      if (this.currentLevel().movingFielders) {
+        const t = this.elapsedTime * 2.2;
+        for (let i = 0; i < this.fielders.length; i += 1) {
+          const f = this.fielders[i];
+          f.x = f.homeX + Math.sin(t + i * 1.1) * 28;
+        }
+      }
 
       if (!this.swungThisBall && this.input.consumeAction()) {
         this.swungThisBall = true;
