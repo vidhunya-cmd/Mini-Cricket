@@ -44,6 +44,10 @@
       this.targetZone = null;
       this.guardedZoneIndices = new Set();
       this.progress = this._loadProgress();
+      this.batFlashTimer = 0;
+      this.shakeTimer = 0;
+      this.shakeIntensity = 0;
+      this.floatingTexts = [];
       this.lastTime = 0;
       this.running = false;
       this._rafId = 0;
@@ -237,6 +241,7 @@
       }
 
       this._updateParticles(dt);
+      this._updateEffects(dt);
 
       switch (this.phase) {
         case this.phases.READY:
@@ -419,6 +424,7 @@
     _hitBall(dx, dy, timing) {
       this.batsman.hitCooldown = 0.25;
       this.ball.hit = true;
+      this.batFlashTimer = 0.14;
 
       const quality = typeof timing === "number" ? timing : 0.72;
       const zone = MC.CONFIG.AIM_ZONES[this.selectedZoneIndex] || MC.CONFIG.AIM_ZONES[2];
@@ -557,6 +563,20 @@
         this.progress.bestScores[lvlId] = this.runs;
         this._saveProgress();
       }
+      if (!wicket && adjustedRuns > 0) {
+        this.floatingTexts.push({
+          x: this.ball.x,
+          y: this.ball.y - 12,
+          text: "+" + adjustedRuns,
+          color: adjustedRuns === 6 ? "#facc15" : color,
+          life: 0.95,
+          maxLife: 0.95
+        });
+      }
+      if (!wicket && adjustedRuns === 6) {
+        this.shakeTimer = 0.28;
+        this.shakeIntensity = 7;
+      }
       this.resultText = displayText;
       this.resultColor = color;
       this.phase = this.phases.BALL_RESULT;
@@ -600,6 +620,23 @@
       }
     }
 
+    _updateEffects(dt) {
+      if (this.batFlashTimer > 0) {
+        this.batFlashTimer = Math.max(0, this.batFlashTimer - dt);
+      }
+      if (this.shakeTimer > 0) {
+        this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+      }
+      for (let i = this.floatingTexts.length - 1; i >= 0; i -= 1) {
+        const ft = this.floatingTexts[i];
+        ft.y -= 42 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) {
+          this.floatingTexts.splice(i, 1);
+        }
+      }
+    }
+
     _updateParticles(dt) {
       for (let i = this.particles.length - 1; i >= 0; i -= 1) {
         const p = this.particles[i];
@@ -622,6 +659,14 @@
         return;
       }
 
+      ctx.save();
+      if (this.shakeTimer > 0) {
+        const mag = this.shakeIntensity * (this.shakeTimer / 0.28);
+        const ox = (Math.random() - 0.5) * 2 * mag;
+        const oy = (Math.random() - 0.5) * 2 * mag;
+        ctx.translate(ox, oy);
+      }
+
       this._renderField(ctx, W, H);
       this._renderAimZones(ctx);
       this._renderPitchMarkers(ctx);
@@ -631,6 +676,9 @@
       this._renderBatsman(ctx);
       this._renderBall(ctx);
       this._renderParticles(ctx);
+      this._renderFloatingTexts(ctx);
+      ctx.restore();
+
       this._renderHud(ctx, W);
       this._renderLevelHint(ctx, W, H);
       this._renderPhaseOverlay(ctx, W, H);
@@ -958,11 +1006,17 @@
       ctx.fillStyle = "#1f2937";
       ctx.fillRect(-1.5, -8, 3, 9);
       // Bat blade
-      ctx.fillStyle = "#e9c46a";
-      ctx.strokeStyle = "#6c4b23";
-      ctx.lineWidth = 1.5;
+      ctx.fillStyle = this.batFlashTimer > 0 ? "#fef08a" : "#e9c46a";
+      ctx.strokeStyle = this.batFlashTimer > 0 ? "#ffffff" : "#6c4b23";
+      ctx.lineWidth = this.batFlashTimer > 0 ? 2.5 : 1.5;
       ctx.fillRect(-3.5, -32, 7, 25);
       ctx.strokeRect(-3.5, -32, 7, 25);
+      if (this.batFlashTimer > 0) {
+        ctx.fillStyle = "rgba(255, 255, 255, " + (this.batFlashTimer / 0.14 * 0.7).toFixed(2) + ")";
+        ctx.beginPath();
+        ctx.arc(0, -20, 14, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
 
       // Shoulders / jersey
@@ -1021,6 +1075,22 @@
       ctx.arc(ball.x, ball.y - ball.z * 0.35, r, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+    }
+
+    _renderFloatingTexts(ctx) {
+      for (let i = 0; i < this.floatingTexts.length; i += 1) {
+        const ft = this.floatingTexts[i];
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+        ctx.font = "900 26px 'Segoe UI', system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+        ctx.fillText(ft.text, ft.x + 2, ft.y + 2);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
     }
 
     _renderParticles(ctx) {
