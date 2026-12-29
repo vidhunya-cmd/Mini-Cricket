@@ -31,6 +31,8 @@
       this.bounceMarker = null;
       this.swungThisBall = false;
       this.swingQuality = "perfect";
+      this.selectedZoneIndex = 2;
+      this.targetZone = null;
       this.lastTime = 0;
       this.running = false;
       this._rafId = 0;
@@ -143,6 +145,7 @@
 
       switch (this.phase) {
         case this.phases.READY:
+          this._updateAimZoneSelection();
           this.batsman.update(dt, this.input);
           this.phaseTimer -= dt;
           if (this.phaseTimer <= 0) {
@@ -184,6 +187,7 @@
       this.fielders.forEach((f) => f.reset());
       this.swungThisBall = false;
       this.swingQuality = "perfect";
+      this.targetZone = null;
 
       const spread = (Math.random() - 0.5) * 38;
       const spin = (Math.random() - 0.5) * 2 * lvl.swingRange;
@@ -206,7 +210,23 @@
       this.phase = this.phases.BOWLING;
     }
 
+    _updateAimZoneSelection() {
+      const zones = MC.CONFIG.AIM_ZONES;
+      if (this.input.wasPressed("ArrowLeft") || this.input.wasPressed("KeyA")) {
+        this.selectedZoneIndex = Math.max(0, this.selectedZoneIndex - 1);
+      } else if (
+        this.input.wasPressed("ArrowRight") ||
+        this.input.wasPressed("KeyD")
+      ) {
+        this.selectedZoneIndex = Math.min(
+          zones.length - 1,
+          this.selectedZoneIndex + 1
+        );
+      }
+    }
+
     _updateBowling(dt) {
+      this._updateAimZoneSelection();
       this.batsman.update(dt, this.input);
 
       if (!this.swungThisBall && this.input.consumeAction()) {
@@ -263,15 +283,18 @@
       this.ball.hit = true;
 
       const quality = typeof timing === "number" ? timing : 0.72;
-      const power = 260 + quality * 300;
-      const angleBase = -Math.PI / 2; // straight down the ground toward top
-      const aimOffset =
-        this.batsman.swingDir * 0.72 + (dx / MC.CONFIG.BAT.HIT_RADIUS_X) * 0.35;
-      const angle = angleBase + aimOffset;
+      const zone = MC.CONFIG.AIM_ZONES[this.selectedZoneIndex] || MC.CONFIG.AIM_ZONES[2];
+      this.targetZone = zone;
 
-      this.ball.vx = Math.cos(angle) * power;
-      this.ball.vy = Math.sin(angle) * power;
-      this.ball.vz = quality >= 0.95 ? 280 + quality * 100 : 120 + quality * 90;
+      // Fly directly toward the chosen aim zone
+      const toX = zone.x - this.ball.x;
+      const toY = zone.y - this.ball.y;
+      const dist = Math.max(1, Math.hypot(toX, toY));
+      const speed = 410 + quality * 150;
+
+      this.ball.vx = (toX / dist) * speed;
+      this.ball.vy = (toY / dist) * speed;
+      this.ball.vz = zone.runs === 6 ? 320 : 140 + quality * 90;
       this.ball.spin = 0;
 
       this._spawnBurst(
@@ -285,6 +308,27 @@
 
     _updateBallInPlay(dt) {
       this.ball.update(dt);
+
+      // Award runs when ball reaches the chosen aim zone
+      if (this.targetZone) {
+        const zDist = Math.hypot(
+          this.ball.x - this.targetZone.x,
+          this.ball.y - this.targetZone.y
+        );
+        if (zDist <= 26) {
+          const runs = this.targetZone.runs;
+          const color = this.targetZone.color;
+          const label =
+            runs === 6
+              ? "SIX! +6"
+              : runs === 4
+                ? "FOUR! +4"
+                : runs + (runs === 1 ? " RUN" : " RUNS");
+          this._spawnBurst(this.ball.x, this.ball.y, color, runs >= 4 ? 20 : 12);
+          this._recordResult(label, color, runs, false);
+          return;
+        }
+      }
 
       for (let i = 0; i < this.fielders.length; i += 1) {
         const f = this.fielders[i];
@@ -435,6 +479,7 @@
       }
 
       this._renderField(ctx, W, H);
+      this._renderAimZones(ctx);
       this._renderPitchMarkers(ctx);
       this._renderStumps(ctx);
       this._renderBowler(ctx);
@@ -549,6 +594,33 @@
       ctx.moveTo(p.X - 6, p.STUMP_Y_BOTTOM - 12);
       ctx.lineTo(p.X + p.WIDTH + 6, p.STUMP_Y_BOTTOM - 12);
       ctx.stroke();
+    }
+
+    _renderAimZones(ctx) {
+      const zones = MC.CONFIG.AIM_ZONES;
+      for (let i = 0; i < zones.length; i += 1) {
+        const z = zones[i];
+        const selected = i === this.selectedZoneIndex;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(z.x, z.y, selected ? 26 : 21, 0, Math.PI * 2);
+        ctx.fillStyle = selected
+          ? "rgba(255, 255, 255, 0.28)"
+          : "rgba(15, 23, 42, 0.42)";
+        ctx.fill();
+        ctx.lineWidth = selected ? 3.5 : 1.5;
+        ctx.strokeStyle = selected ? z.color : "rgba(255, 255, 255, 0.45)";
+        ctx.stroke();
+
+        ctx.fillStyle = selected ? "#ffffff" : z.color;
+        ctx.font = selected
+          ? "900 18px 'Segoe UI', system-ui, sans-serif"
+          : "700 15px 'Segoe UI', system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(z.label, z.x, z.y);
+        ctx.restore();
+      }
     }
 
     _renderPitchMarkers(ctx) {

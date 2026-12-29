@@ -72,6 +72,15 @@
     TIMINGS: {
       READY_DELAY: 0.75,
       RESULT_DELAY: 1.15
-    }
+    },
+
+    // 5 outfield aim zones (left to right)
+    AIM_ZONES: [
+      { label: "1", runs: 1, x: 185, y: 225, color: "#94a3b8" },
+      { label: "2", runs: 2, x: 315, y: 120, color: "#38bdf8" },
+      { label: "4", runs: 4, x: 480, y: 82, color: "#4ade80" },
+      { label: "6", runs: 6, x: 645, y: 120, color: "#facc15" },
+      { label: "2", runs: 2, x: 775, y: 225, color: "#38bdf8" }
+    ]
   };
 })(window);
