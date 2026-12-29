@@ -229,7 +229,11 @@
       const spreadRange = typeof lvl.spread === "number" ? lvl.spread : 38;
       const spread = (Math.random() - 0.5) * spreadRange;
       const spin = (Math.random() - 0.5) * 2 * lvl.swingRange;
-      const vy = lvl.bowlerSpeed;
+      const vy = lvl.mixSpeeds
+        ? Math.random() < 0.5
+          ? lvl.slowSpeed
+          : lvl.fastSpeed
+        : lvl.bowlerSpeed;
       const vz = 185 + Math.random() * 55;
 
       this.ball.x = MC.CONFIG.FIELD.CENTER_X + spread * 0.4;
