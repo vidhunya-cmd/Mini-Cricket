@@ -1,0 +1,658 @@
+(function (global) {
+  "use strict";
+
+  const MC = (global.MiniCricket = global.MiniCricket || {});
+
+  class Game {
+    constructor(canvas, input) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext("2d");
+      this.input = input;
+
+      this.phases = MC.CONFIG.PHASES;
+      this.phase = this.phases.TITLE;
+
+      this.levelIndex = 0;
+      this.runs = 0;
+      this.wicketsLost = 0;
+      this.ballsUsed = 0;
+      this.totalRuns = 0;
+
+      this.batsman = new MC.Batsman();
+      this.ball = new MC.Ball();
+      this.fielders = [];
+      this.particles = [];
+
+      this.phaseTimer = 0;
+      this.resultText = "";
+      this.resultColor = "#ffffff";
+      this.lastTime = 0;
+      this.running = false;
+      this._rafId = 0;
+
+      this._loop = this._loop.bind(this);
+      this.loadLevel(0, true);
+    }
+
+    currentLevel() {
+      return MC.LEVELS[this.levelIndex] || MC.LEVELS[0];
+    }
+
+    loadLevel(index, keepTitle) {
+      this.levelIndex = Math.max(0, Math.min(MC.LEVELS.length - 1, index));
+      const lvl = this.currentLevel();
+
+      this.runs = 0;
+      this.wicketsLost = 0;
+      this.ballsUsed = 0;
+      this.particles = [];
+      this.batsman.reset();
+      this.ball.reset();
+      this.fielders = lvl.fielders.map(
+        (f) => new MC.Fielder(f.x, f.y, lvl.fielderSpeed, 17)
+      );
+
+      this.resultText = "";
+      if (keepTitle) {
+        this.phase = this.phases.TITLE;
+      } else {
+        this.phase = this.phases.READY;
+        this.phaseTimer = MC.CONFIG.TIMINGS.READY_DELAY;
+      }
+    }
+
+    start() {
+      if (this.running) {
+        return;
+      }
+      this.running = true;
+      this.lastTime = performance.now();
+      this._rafId = requestAnimationFrame(this._loop);
+    }
+
+    stop() {
+      this.running = false;
+      if (this._rafId) {
+        cancelAnimationFrame(this._rafId);
+        this._rafId = 0;
+      }
+    }
+
+    _loop(now) {
+      if (!this.running) {
+        return;
+      }
+      const rawDt = (now - this.lastTime) / 1000;
+      this.lastTime = now;
+      const dt = Math.min(0.05, Math.max(0, rawDt));
+
+      this.update(dt);
+      this.render();
+      this.input.endFrame();
+
+      this._rafId = requestAnimationFrame(this._loop);
+    }
+
+    update(dt) {
+      this._updateParticles(dt);
+
+      switch (this.phase) {
+        case this.phases.TITLE:
+          if (this.input.consumeAction()) {
+            this.totalRuns = 0;
+            this.loadLevel(0, false);
+          }
+          break;
+
+        case this.phases.READY:
+          this.batsman.update(dt, this.input);
+          this.phaseTimer -= dt;
+          if (this.phaseTimer <= 0) {
+            this._bowlNextBall();
+          }
+          break;
+
+        case this.phases.BOWLING:
+          this._updateBowling(dt);
+          break;
+
+        case this.phases.BALL_IN_PLAY:
+          this._updateBallInPlay(dt);
+          break;
+
+        case this.phases.BALL_RESULT:
+          this.phaseTimer -= dt;
+          if (this.phaseTimer <= 0) {
+            this._advanceAfterResult();
+          }
+          break;
+
+        case this.phases.LEVEL_COMPLETE:
+          if (this.input.consumeAction()) {
+            this.loadLevel(this.levelIndex + 1, false);
+          }
+          break;
+
+        case this.phases.GAME_OVER:
+        case this.phases.VICTORY:
+          if (this.input.consumeAction()) {
+            this.totalRuns = 0;
+            this.loadLevel(0, true);
+          }
+          break;
+
+        default:
+          this.phase = this.phases.TITLE;
+          break;
+      }
+    }
+
+    _bowlNextBall() {
+      const lvl = this.currentLevel();
+      this.ball.reset();
+      this.fielders.forEach((f) => f.reset());
+
+      const spread = (Math.random() - 0.5) * 38;
+      const spin = (Math.random() - 0.5) * 2 * lvl.swingRange;
+      const vy = lvl.bowlerSpeed;
+      const vz = 185 + Math.random() * 55;
+
+      this.ball.x = MC.CONFIG.FIELD.CENTER_X + spread * 0.4;
+      this.ball.y = MC.CONFIG.PITCH.BOWLER_Y;
+      this.ball.z = 22;
+      this.ball.launch(spread, vy, vz, spin);
+
+      this.phase = this.phases.BOWLING;
+    }
+
+    _updateBowling(dt) {
+      this.batsman.update(dt, this.input);
+
+      if (this.input.consumeAction()) {
+        let dir = 0;
+        if (this.input.isDown("ArrowLeft") || this.input.isDown("KeyA")) {
+          dir = -1;
+        } else if (this.input.isDown("ArrowRight") || this.input.isDown("KeyD")) {
+          dir = 1;
+        } else {
+          dir = (this.ball.x - this.batsman.x) / 30;
+        }
+        this.batsman.swing(Math.max(-1, Math.min(1, dir)));
+      }
+
+      this.ball.update(dt);
+
+      // Check bat-ball collision
+      if (this.batsman.isSwinging() && this.batsman.hitCooldown <= 0) {
+        const dx = this.ball.x - this.batsman.x;
+        const dy = this.ball.y - this.batsman.y;
+        const hitX = MC.CONFIG.BAT.HIT_RADIUS_X;
+        const hitY = MC.CONFIG.BAT.HIT_RADIUS_Y;
+
+        if (Math.abs(dx) <= hitX && Math.abs(dy) <= hitY) {
+          this._hitBall(dx, dy);
+          return;
+        }
+      }
+
+      // Check bowled (ball hits stumps or passes crease)
+      if (this.ball.y >= MC.CONFIG.PITCH.STUMP_Y_BOTTOM) {
+        const stumpDist = Math.abs(this.ball.x - MC.CONFIG.FIELD.CENTER_X);
+        if (stumpDist <= 18) {
+          this._spawnBurst(this.ball.x, MC.CONFIG.PITCH.STUMP_Y_BOTTOM, "#ff5252", 14);
+          this._recordResult("BOWLED!", "#ff6b6b", 0, true);
+        } else {
+          this._recordResult("DOT BALL", "#dfe6e9", 0, false);
+        }
+      }
+    }
+
+    _hitBall(dx, dy) {
+      this.batsman.hitCooldown = 0.25;
+      this.ball.hit = true;
+
+      // Timing quality: closer dy to 0 means better hit
+      const timing = Math.max(0, 1 - Math.abs(dy) / MC.CONFIG.BAT.HIT_RADIUS_Y);
+      const power = 260 + timing * 300;
+      const angleBase = -Math.PI / 2; // straight down the ground toward top
+      const aimOffset =
+        this.batsman.swingDir * 0.72 + (dx / MC.CONFIG.BAT.HIT_RADIUS_X) * 0.35;
+      const angle = angleBase + aimOffset;
+
+      this.ball.vx = Math.cos(angle) * power;
+      this.ball.vy = Math.sin(angle) * power;
+      this.ball.vz = timing > 0.7 ? 260 + timing * 120 : 120 + timing * 90;
+      this.ball.spin = 0;
+
+      this._spawnBurst(this.ball.x, this.ball.y, "#ffe066", 12);
+      this.phase = this.phases.BALL_IN_PLAY;
+    }
+
+    _updateBallInPlay(dt) {
+      this.ball.update(dt);
+
+      for (let i = 0; i < this.fielders.length; i += 1) {
+        const f = this.fielders[i];
+        f.update(dt, this.ball, true);
+
+        const dist = Math.hypot(this.ball.x - f.x, this.ball.y - f.y);
+        if (dist <= f.catchRadius) {
+          if (!this.ball.bounced && this.ball.z > 8) {
+            this._spawnBurst(f.x, f.y, "#ff5252", 14);
+            this._recordResult("CAUGHT OUT!", "#ff6b6b", 0, true);
+          } else {
+            const runs = this._runsByDistance(this.ball.x, this.ball.y, false);
+            const label = runs === 0 ? "FIELDED" : runs + (runs === 1 ? " RUN" : " RUNS");
+            this._recordResult(label, "#7bed9f", runs, false);
+          }
+          return;
+        }
+      }
+
+      // Check boundary
+      const field = MC.CONFIG.FIELD;
+      const nx = (this.ball.x - field.CENTER_X) / field.RX;
+      const ny = (this.ball.y - field.CENTER_Y) / field.RY;
+      if (nx * nx + ny * ny >= 1) {
+        if (this.ball.z > 14 && !this.ball.bounced) {
+          this._spawnBurst(this.ball.x, this.ball.y, "#ffd43b", 22);
+          this._recordResult("SIX! +6", "#ffd43b", 6, false);
+        } else {
+          this._spawnBurst(this.ball.x, this.ball.y, "#4dabf7", 18);
+          this._recordResult("FOUR! +4", "#4dabf7", 4, false);
+        }
+        return;
+      }
+
+      // Check ball stopped
+      if (this.ball.z <= 1 && this.ball.speed() < MC.CONFIG.BALL.STOP_SPEED) {
+        const runs = this._runsByDistance(this.ball.x, this.ball.y, true);
+        const label = runs === 0 ? "DOT BALL" : runs + (runs === 1 ? " RUN" : " RUNS");
+        this._recordResult(label, "#a3e635", runs, false);
+      }
+    }
+
+    _runsByDistance(x, y, stopped) {
+      const d = Math.hypot(x - MC.CONFIG.FIELD.CENTER_X, y - MC.CONFIG.PITCH.BATSMAN_Y);
+      if (d > 260) {
+        return stopped ? 3 : 2;
+      }
+      if (d > 165) {
+        return 2;
+      }
+      if (d > 95) {
+        return 1;
+      }
+      return 0;
+    }
+
+    _recordResult(text, color, runs, wicket) {
+      this.ballsUsed += 1;
+      this.runs += runs;
+      this.totalRuns += runs;
+      if (wicket) {
+        this.wicketsLost += 1;
+      }
+      this.resultText = text;
+      this.resultColor = color;
+      this.phase = this.phases.BALL_RESULT;
+      this.phaseTimer = MC.CONFIG.TIMINGS.RESULT_DELAY;
+    }
+
+    _advanceAfterResult() {
+      const lvl = this.currentLevel();
+
+      if (this.runs >= lvl.target) {
+        if (this.levelIndex + 1 >= MC.LEVELS.length) {
+          this.phase = this.phases.VICTORY;
+        } else {
+          this.phase = this.phases.LEVEL_COMPLETE;
+        }
+        return;
+      }
+
+      if (this.wicketsLost >= lvl.wickets || this.ballsUsed >= lvl.balls) {
+        this.phase = this.phases.GAME_OVER;
+        return;
+      }
+
+      this.phase = this.phases.READY;
+      this.phaseTimer = MC.CONFIG.TIMINGS.READY_DELAY;
+    }
+
+    _spawnBurst(x, y, color, count) {
+      for (let i = 0; i < count; i += 1) {
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const speed = 50 + Math.random() * 140;
+        this.particles.push(
+          new MC.Particle(
+            x,
+            y,
+            Math.cos(angle) * speed,
+            Math.sin(angle) * speed,
+            color,
+            0.35 + Math.random() * 0.25,
+            2.5 + Math.random() * 2.5
+          )
+        );
+      }
+    }
+
+    _updateParticles(dt) {
+      for (let i = this.particles.length - 1; i >= 0; i -= 1) {
+        const p = this.particles[i];
+        p.update(dt);
+        if (p.life <= 0) {
+          this.particles.splice(i, 1);
+        }
+      }
+    }
+
+    render() {
+      const ctx = this.ctx;
+      const W = MC.CONFIG.CANVAS_WIDTH;
+      const H = MC.CONFIG.CANVAS_HEIGHT;
+
+      ctx.clearRect(0, 0, W, H);
+
+      if (this.phase === this.phases.TITLE) {
+        this._renderTitleOnly(ctx, W, H);
+        return;
+      }
+
+      this._renderField(ctx, W, H);
+      this._renderStumps(ctx);
+      this._renderFielders(ctx);
+      this._renderBatsman(ctx);
+      this._renderBall(ctx);
+      this._renderParticles(ctx);
+      this._renderHud(ctx, W);
+      this._renderPhaseOverlay(ctx, W, H);
+    }
+
+    _renderTitleOnly(ctx, W, H) {
+      // Rich green cricket outfield backdrop with title only
+      const grad = ctx.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, 560);
+      grad.addColorStop(0, "#2f8a3c");
+      grad.addColorStop(1, "#14421d");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle oval boundary rope for visual framing
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(
+        MC.CONFIG.FIELD.CENTER_X,
+        MC.CONFIG.FIELD.CENTER_Y,
+        MC.CONFIG.FIELD.RX,
+        MC.CONFIG.FIELD.RY,
+        0,
+        0,
+        Math.PI * 2
+      );
+      ctx.stroke();
+
+      // Title only
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "900 76px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+      ctx.fillText("MINI CRICKET", W / 2 + 4, H / 2 + 6);
+      ctx.fillStyle = "#f8f9fa";
+      ctx.fillText("MINI CRICKET", W / 2, H / 2);
+      ctx.restore();
+    }
+
+    _renderField(ctx, W, H) {
+      const f = MC.CONFIG.FIELD;
+      const p = MC.CONFIG.PITCH;
+
+      // Outer grass
+      ctx.fillStyle = "#194d23";
+      ctx.fillRect(0, 0, W, H);
+
+      // Outfield oval with stripes
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(f.CENTER_X, f.CENTER_Y, f.RX, f.RY, 0, 0, Math.PI * 2);
+      ctx.clip();
+
+      const stripeW = 48;
+      for (let x = 0; x < W; x += stripeW) {
+        ctx.fillStyle = (x / stripeW) % 2 === 0 ? "#2e7d32" : "#28722c";
+        ctx.fillRect(x, 0, stripeW, H);
+      }
+      ctx.restore();
+
+      // Boundary rope
+      ctx.strokeStyle = "#f1f5f9";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(f.CENTER_X, f.CENTER_Y, f.RX, f.RY, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 30-yard circle
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.38)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      ctx.ellipse(f.CENTER_X, f.CENTER_Y, f.INNER_RX, f.INNER_RY, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Pitch
+      ctx.fillStyle = "#d4b483";
+      ctx.fillRect(p.X, p.Y, p.WIDTH, p.HEIGHT);
+      ctx.strokeStyle = "#b79563";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(p.X, p.Y, p.WIDTH, p.HEIGHT);
+
+      // Crease lines
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(p.X - 6, p.STUMP_Y_TOP + 12);
+      ctx.lineTo(p.X + p.WIDTH + 6, p.STUMP_Y_TOP + 12);
+      ctx.moveTo(p.X - 6, p.STUMP_Y_BOTTOM - 12);
+      ctx.lineTo(p.X + p.WIDTH + 6, p.STUMP_Y_BOTTOM - 12);
+      ctx.stroke();
+    }
+
+    _renderStumps(ctx) {
+      const cx = MC.CONFIG.FIELD.CENTER_X;
+      const drawSet = (y) => {
+        ctx.fillStyle = "#fef08a";
+        ctx.strokeStyle = "#78350f";
+        ctx.lineWidth = 1;
+        for (let i = -1; i <= 1; i += 1) {
+          ctx.beginPath();
+          ctx.arc(cx + i * 9, y, 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      };
+      drawSet(MC.CONFIG.PITCH.STUMP_Y_TOP);
+      drawSet(MC.CONFIG.PITCH.STUMP_Y_BOTTOM);
+    }
+
+    _renderFielders(ctx) {
+      for (let i = 0; i < this.fielders.length; i += 1) {
+        const f = this.fielders[i];
+        ctx.fillStyle = "rgba(0,0,0,0.28)";
+        ctx.beginPath();
+        ctx.ellipse(f.x, f.y + 8, 10, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#ef4444";
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    _renderBatsman(ctx) {
+      const b = this.batsman;
+      ctx.save();
+      ctx.translate(b.x, b.y);
+
+      // Shadow
+      ctx.fillStyle = "rgba(0,0,0,0.3)";
+      ctx.beginPath();
+      ctx.ellipse(0, 9, 12, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Bat swing arc
+      let batAngle = -0.35;
+      if (b.isSwinging()) {
+        const t = 1 - b.swingTimer / MC.CONFIG.BAT.SWING_DURATION;
+        batAngle = -1.35 + t * 2.4 + b.swingDir * 0.4;
+      }
+
+      ctx.save();
+      ctx.rotate(batAngle);
+      ctx.fillStyle = "#e9c46a";
+      ctx.strokeStyle = "#6c4b23";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(-3, -30, 6, 28);
+      ctx.strokeRect(-3, -30, 6, 28);
+      ctx.restore();
+
+      // Body
+      ctx.fillStyle = "#2563eb";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    _renderBall(ctx) {
+      const ball = this.ball;
+      if (!ball.active) {
+        return;
+      }
+
+      // Trail
+      for (let i = 0; i < ball.trail.length; i += 1) {
+        const t = ball.trail[i];
+        const alpha = (i + 1) / (ball.trail.length + 1);
+        ctx.fillStyle = "rgba(255, 255, 255, " + (alpha * 0.35).toFixed(2) + ")";
+        ctx.beginPath();
+        ctx.arc(t.x, t.y - t.z * 0.35, 3 * alpha, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Ground shadow
+      const shadowScale = Math.max(0.4, 1 - ball.z / 240);
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath();
+      ctx.ellipse(ball.x, ball.y + 3, 6 * shadowScale, 3.5 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ball body
+      const r = MC.CONFIG.BALL.RADIUS + ball.z * 0.025;
+      ctx.fillStyle = "#dc2626";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y - ball.z * 0.35, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    _renderParticles(ctx) {
+      for (let i = 0; i < this.particles.length; i += 1) {
+        const p = this.particles[i];
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    _renderHud(ctx, W) {
+      const lvl = this.currentLevel();
+      const ballsLeft = Math.max(0, lvl.balls - this.ballsUsed);
+      const wicketsLeft = Math.max(0, lvl.wickets - this.wicketsLost);
+
+      ctx.fillStyle = "rgba(10, 22, 14, 0.72)";
+      ctx.fillRect(0, 0, W, 46);
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "700 16px 'Segoe UI', system-ui, sans-serif";
+      ctx.textBaseline = "middle";
+
+      ctx.textAlign = "left";
+      ctx.fillText("LVL " + lvl.id + "/5  " + lvl.name, 18, 23);
+
+      ctx.textAlign = "center";
+      ctx.fillText("SCORE " + this.runs + " / " + lvl.target, W / 2, 23);
+
+      ctx.textAlign = "right";
+      ctx.fillText("BALLS " + ballsLeft + "   WKTS " + wicketsLeft, W - 18, 23);
+    }
+
+    _renderPhaseOverlay(ctx, W, H) {
+      if (this.phase === this.phases.BALL_RESULT) {
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "900 48px 'Segoe UI', system-ui, sans-serif";
+        ctx.fillStyle = "rgba(0,0,0,0.45)";
+        ctx.fillText(this.resultText, W / 2 + 3, H / 2 + 3);
+        ctx.fillStyle = this.resultColor;
+        ctx.fillText(this.resultText, W / 2, H / 2);
+        ctx.restore();
+        return;
+      }
+
+      if (
+        this.phase === this.phases.LEVEL_COMPLETE ||
+        this.phase === this.phases.GAME_OVER ||
+        this.phase === this.phases.VICTORY
+      ) {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.58)";
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        let heading = "LEVEL COMPLETE";
+        let sub = "Press Space or Click for next level";
+        let color = "#4ade80";
+
+        if (this.phase === this.phases.GAME_OVER) {
+          heading = "INNINGS OVER";
+          sub = "Score: " + this.runs + " | Press Space or Click to restart";
+          color = "#f87171";
+        } else if (this.phase === this.phases.VICTORY) {
+          heading = "CHAMPION!";
+          sub = "Total Runs: " + this.totalRuns + " | Press Space or Click";
+          color = "#facc15";
+        }
+
+        ctx.font = "900 54px 'Segoe UI', system-ui, sans-serif";
+        ctx.fillStyle = color;
+        ctx.fillText(heading, W / 2, H / 2 - 20);
+
+        ctx.font = "600 22px 'Segoe UI', system-ui, sans-serif";
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillText(sub, W / 2, H / 2 + 34);
+        ctx.restore();
+      }
+    }
+  }
+
+  MC.Game = Game;
+})(window);
