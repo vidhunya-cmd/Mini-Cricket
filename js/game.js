@@ -437,12 +437,8 @@
       const lvl = this.currentLevel();
 
       if (this.runs >= lvl.target) {
-        if (this.levelIndex + 1 >= MC.LEVELS.length) {
-          this.state = this.states.WIN;
-          this.phase = this.phases.VICTORY;
-        } else {
-          this.phase = this.phases.LEVEL_COMPLETE;
-        }
+        this.state = this.states.LOSE;
+        this.phase = this.phases.GAME_OVER;
         return;
       }
 
