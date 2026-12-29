@@ -20,6 +20,11 @@
       this.ballsUsed = 0;
       this.elapsedTime = 0;
       this.lastTimingLabel = "-";
+      this.selectedZoneIndex = 2;
+      this.targetZone = null;
+      this.guardedZoneIndices = new Set();
+      this.swungThisBall = false;
+      this.swingQuality = "perfect";
       this.totalRuns = 0;
       this.elapsedTime = 0;
       this.lastTimingLabel = "-";
@@ -59,6 +64,11 @@
       this.ballsUsed = 0;
       this.elapsedTime = 0;
       this.lastTimingLabel = "-";
+      this.selectedZoneIndex = 2;
+      this.targetZone = null;
+      this.guardedZoneIndices = new Set();
+      this.swungThisBall = false;
+      this.swingQuality = "perfect";
       this.particles = [];
       this.batsman.reset();
       this.ball.reset();
@@ -143,11 +153,11 @@
       }
 
       if (this.state === this.states.WIN || this.state === this.states.LOSE) {
-        if (this.input.wasPressed("Enter") || this.input.consumeAction()) {
-          this.totalRuns = 0;
-      this.elapsedTime = 0;
-      this.lastTimingLabel = "-";
-          this.loadLevel(0, true);
+        if (this.input.wasPressed("Enter")) {
+          const nextIdx = (this.levelIndex + 1) % MC.LEVELS.length;
+          this.loadLevel(nextIdx, false);
+        } else if (this.input.consumeAction()) {
+          this.loadLevel(this.levelIndex, false);
         }
         return;
       }
@@ -1000,12 +1010,16 @@
 
         if (this.state === this.states.LOSE || this.phase === this.phases.GAME_OVER) {
           heading = "INNINGS OVER";
-          sub = "Score: " + this.runs + " | Press Enter to restart";
+          sub = "Runs: " + this.runs + " | Enter: Next Level  |  R: Restart";
           color = "#f87171";
         } else if (this.state === this.states.WIN || this.phase === this.phases.VICTORY) {
           heading = "CHAMPION!";
-          sub = "Total Runs: " + this.totalRuns + " | Press Enter for Menu";
+          sub = "Total Runs: " + this.totalRuns + " | Enter: Next Level  |  R: Restart";
           color = "#facc15";
+        } else if (this.phase === this.phases.LEVEL_COMPLETE) {
+          heading = "LEVEL COMPLETE";
+          sub = "Enter: Next Level  |  R: Restart";
+          color = "#4ade80";
         }
 
         ctx.font = "900 54px 'Segoe UI', system-ui, sans-serif";
