@@ -164,6 +164,17 @@
 
       if (this.state === this.states.PLAYING) {
         this.elapsedTime += dt;
+        const lvl = this.currentLevel();
+        if (
+          typeof lvl.countdownSeconds === "number" &&
+          lvl.countdownSeconds > 0 &&
+          this.elapsedTime >= lvl.countdownSeconds
+        ) {
+          this.elapsedTime = lvl.countdownSeconds;
+          this.state = this.states.LOSE;
+          this.phase = this.phases.GAME_OVER;
+          return;
+        }
       }
 
       this._updateParticles(dt);
@@ -240,6 +251,13 @@
     _assignGuardedZones() {
       const total = MC.CONFIG.AIM_ZONES.length;
       const lvl = this.currentLevel();
+      const shiftEvery =
+        typeof lvl.shiftEveryBalls === "number" && lvl.shiftEveryBalls > 0
+          ? lvl.shiftEveryBalls
+          : 1;
+      if (this.guardedZoneIndices.size > 0 && this.ballsUsed % shiftEvery !== 0) {
+        return;
+      }
       const desired =
         typeof lvl.guardedZones === "number"
           ? lvl.guardedZones
@@ -941,8 +959,12 @@
       const lvl = this.currentLevel();
       const ballsLeft = Math.max(0, lvl.balls - this.ballsUsed);
       const wicketsLeft = Math.max(0, lvl.wickets - this.wicketsLost);
-      const mins = Math.floor(this.elapsedTime / 60);
-      const secs = Math.floor(this.elapsedTime % 60);
+      const displayTime =
+        typeof lvl.countdownSeconds === "number" && lvl.countdownSeconds > 0
+          ? Math.max(0, lvl.countdownSeconds - this.elapsedTime)
+          : this.elapsedTime;
+      const mins = Math.floor(displayTime / 60);
+      const secs = Math.floor(displayTime % 60);
       const timeStr = mins + ":" + (secs < 10 ? "0" : "") + secs;
 
       ctx.fillStyle = "rgba(10, 22, 14, 0.78)";
