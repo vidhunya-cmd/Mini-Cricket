@@ -110,6 +110,12 @@
         }
       }
 
+      // Restart current level with R (outside MENU)
+      if (this.input.wasPressed("KeyR") && this.state !== this.states.MENU) {
+        this.loadLevel(this.levelIndex, false);
+        return;
+      }
+
       if (this.state === this.states.PAUSED) {
         return;
       }
@@ -544,6 +550,26 @@
       ctx.beginPath();
       ctx.ellipse(0, 9, 12, 6, 0, 0, Math.PI * 2);
       ctx.fill();
+
+      // Subtle left/right aim indicator
+      if (this.phase === this.phases.READY || this.phase === this.phases.BOWLING) {
+        let aim = 0;
+        if (this.input.isDown("ArrowLeft") || this.input.isDown("KeyA")) {
+          aim = -1;
+        } else if (this.input.isDown("ArrowRight") || this.input.isDown("KeyD")) {
+          aim = 1;
+        }
+        const aimAngle = -Math.PI / 2 + aim * 0.6;
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(0, -14);
+        ctx.lineTo(Math.cos(aimAngle) * 58, Math.sin(aimAngle) * 58);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       // Bat swing arc
       let batAngle = -0.35;
