@@ -18,7 +18,11 @@
       this.runs = 0;
       this.wicketsLost = 0;
       this.ballsUsed = 0;
+      this.elapsedTime = 0;
+      this.lastTimingLabel = "-";
       this.totalRuns = 0;
+      this.elapsedTime = 0;
+      this.lastTimingLabel = "-";
 
       this.batsman = new MC.Batsman();
       this.ball = new MC.Ball();
@@ -53,6 +57,8 @@
       this.runs = 0;
       this.wicketsLost = 0;
       this.ballsUsed = 0;
+      this.elapsedTime = 0;
+      this.lastTimingLabel = "-";
       this.particles = [];
       this.batsman.reset();
       this.ball.reset();
@@ -129,6 +135,8 @@
       if (this.state === this.states.MENU) {
         if (this.input.wasPressed("Enter") || this.input.consumeAction()) {
           this.totalRuns = 0;
+      this.elapsedTime = 0;
+      this.lastTimingLabel = "-";
           this.loadLevel(0, false);
         }
         return;
@@ -137,9 +145,15 @@
       if (this.state === this.states.WIN || this.state === this.states.LOSE) {
         if (this.input.wasPressed("Enter") || this.input.consumeAction()) {
           this.totalRuns = 0;
+      this.elapsedTime = 0;
+      this.lastTimingLabel = "-";
           this.loadLevel(0, true);
         }
         return;
+      }
+
+      if (this.state === this.states.PLAYING) {
+        this.elapsedTime += dt;
       }
 
       this._updateParticles(dt);
@@ -262,17 +276,20 @@
 
         if (Math.abs(dx) <= MC.CONFIG.BAT.HIT_RADIUS_X && timeErrorMs <= 40) {
           this.swingQuality = "perfect";
+          this.lastTimingLabel = "PERFECT";
           this._hitBall(dx, dy, 1.0);
           return;
         }
         if (Math.abs(dx) <= MC.CONFIG.BAT.HIT_RADIUS_X && timeErrorMs <= 100) {
           this.swingQuality = "good";
+          this.lastTimingLabel = "GOOD";
           this._hitBall(dx, dy, 0.72);
           return;
         }
 
         // Else: Miss
         this.swingQuality = "miss";
+        this.lastTimingLabel = "MISS";
         this.resultText = "MISS!";
         this.resultColor = "#94a3b8";
       }
@@ -908,22 +925,47 @@
       const lvl = this.currentLevel();
       const ballsLeft = Math.max(0, lvl.balls - this.ballsUsed);
       const wicketsLeft = Math.max(0, lvl.wickets - this.wicketsLost);
+      const mins = Math.floor(this.elapsedTime / 60);
+      const secs = Math.floor(this.elapsedTime % 60);
+      const timeStr = mins + ":" + (secs < 10 ? "0" : "") + secs;
 
-      ctx.fillStyle = "rgba(10, 22, 14, 0.72)";
+      ctx.fillStyle = "rgba(10, 22, 14, 0.78)";
       ctx.fillRect(0, 0, W, 46);
 
       ctx.fillStyle = "#f8fafc";
-      ctx.font = "700 16px 'Segoe UI', system-ui, sans-serif";
+      ctx.font = "700 14px 'Segoe UI', system-ui, sans-serif";
       ctx.textBaseline = "middle";
 
       ctx.textAlign = "left";
-      ctx.fillText("LVL " + lvl.id + "/5  " + lvl.name, 18, 23);
+      ctx.fillText("LVL " + lvl.id + "/5", 16, 23);
 
       ctx.textAlign = "center";
-      ctx.fillText("SCORE " + this.runs + " / " + lvl.target, W / 2, 23);
+      ctx.fillText(
+        "RUNS " +
+          this.runs +
+          "  |  TARGET " +
+          lvl.target +
+          "  |  WKTS " +
+          wicketsLeft +
+          "  |  BALLS " +
+          ballsLeft +
+          "  |  TIME " +
+          timeStr,
+        W / 2,
+        23
+      );
 
+      const timingColor =
+        this.lastTimingLabel === "PERFECT"
+          ? "#4ade80"
+          : this.lastTimingLabel === "GOOD"
+            ? "#facc15"
+            : this.lastTimingLabel === "MISS"
+              ? "#f87171"
+              : "#cbd5e1";
       ctx.textAlign = "right";
-      ctx.fillText("BALLS " + ballsLeft + "   WKTS " + wicketsLeft, W - 18, 23);
+      ctx.fillStyle = timingColor;
+      ctx.fillText("LAST: " + this.lastTimingLabel, W - 16, 23);
     }
 
     _renderPhaseOverlay(ctx, W, H) {
