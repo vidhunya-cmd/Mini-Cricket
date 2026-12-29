@@ -33,6 +33,7 @@
       this.swingQuality = "perfect";
       this.selectedZoneIndex = 2;
       this.targetZone = null;
+      this.guardedZoneIndices = new Set();
       this.lastTime = 0;
       this.running = false;
       this._rafId = 0;
@@ -188,6 +189,7 @@
       this.swungThisBall = false;
       this.swingQuality = "perfect";
       this.targetZone = null;
+      this._assignGuardedZones();
 
       const spread = (Math.random() - 0.5) * 38;
       const spin = (Math.random() - 0.5) * 2 * lvl.swingRange;
@@ -208,6 +210,17 @@
       };
 
       this.phase = this.phases.BOWLING;
+    }
+
+    _assignGuardedZones() {
+      const total = MC.CONFIG.AIM_ZONES.length;
+      const lvl = this.currentLevel();
+      const count = Math.min(total - 2, Math.max(1, Math.ceil(lvl.id / 2)));
+      const set = new Set();
+      while (set.size < count) {
+        set.add(Math.floor(Math.random() * total));
+      }
+      this.guardedZoneIndices = set;
     }
 
     _updateAimZoneSelection() {
@@ -309,15 +322,20 @@
     _updateBallInPlay(dt) {
       this.ball.update(dt);
 
-      // Award runs when ball reaches the chosen aim zone
+      // Award runs or catch when ball reaches the chosen aim zone
       if (this.targetZone) {
         const zDist = Math.hypot(
           this.ball.x - this.targetZone.x,
           this.ball.y - this.targetZone.y
         );
         if (zDist <= 26) {
+          if (this.guardedZoneIndices.has(this.selectedZoneIndex)) {
+            this._spawnBurst(this.ball.x, this.ball.y, "#ef4444", 18);
+            this._recordResult("CAUGHT OUT!", "#ff6b6b", 0, true);
+            return;
+          }
           const runs = this.targetZone.runs;
-          const color = this.targetZone.color;
+          const color = "#22c55e";
           const label =
             runs === 6
               ? "SIX! +6"
@@ -601,18 +619,24 @@
       for (let i = 0; i < zones.length; i += 1) {
         const z = zones[i];
         const selected = i === this.selectedZoneIndex;
+        const guarded = this.guardedZoneIndices.has(i);
+        const zoneColor = guarded ? "#ef4444" : "#22c55e";
         ctx.save();
         ctx.beginPath();
         ctx.arc(z.x, z.y, selected ? 26 : 21, 0, Math.PI * 2);
         ctx.fillStyle = selected
-          ? "rgba(255, 255, 255, 0.28)"
-          : "rgba(15, 23, 42, 0.42)";
+          ? guarded
+            ? "rgba(239, 68, 68, 0.35)"
+            : "rgba(34, 197, 94, 0.35)"
+          : guarded
+            ? "rgba(127, 29, 29, 0.55)"
+            : "rgba(20, 83, 45, 0.55)";
         ctx.fill();
-        ctx.lineWidth = selected ? 3.5 : 1.5;
-        ctx.strokeStyle = selected ? z.color : "rgba(255, 255, 255, 0.45)";
+        ctx.lineWidth = selected ? 3.5 : 1.8;
+        ctx.strokeStyle = zoneColor;
         ctx.stroke();
 
-        ctx.fillStyle = selected ? "#ffffff" : z.color;
+        ctx.fillStyle = selected ? "#ffffff" : guarded ? "#fecaca" : "#bbf7d0";
         ctx.font = selected
           ? "900 18px 'Segoe UI', system-ui, sans-serif"
           : "700 15px 'Segoe UI', system-ui, sans-serif";
