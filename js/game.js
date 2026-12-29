@@ -229,11 +229,13 @@
       const spreadRange = typeof lvl.spread === "number" ? lvl.spread : 38;
       const spread = (Math.random() - 0.5) * spreadRange;
       const spin = (Math.random() - 0.5) * 2 * lvl.swingRange;
-      const vy = lvl.mixSpeeds
-        ? Math.random() < 0.5
-          ? lvl.slowSpeed
-          : lvl.fastSpeed
-        : lvl.bowlerSpeed;
+      const vy = lvl.randomPace
+        ? lvl.minSpeed + Math.random() * (lvl.maxSpeed - lvl.minSpeed)
+        : lvl.mixSpeeds
+          ? Math.random() < 0.5
+            ? lvl.slowSpeed
+            : lvl.fastSpeed
+          : lvl.bowlerSpeed;
       const vz = lvl.lateBounce
         ? 265 + Math.random() * 45
         : 185 + Math.random() * 55;
@@ -1022,6 +1024,21 @@
 
     _renderLevelHint(ctx, W, H) {
       const lvl = this.currentLevel();
+      if (
+        lvl.zoneWarningSeconds &&
+        this.phase === this.phases.READY &&
+        this.phaseTimer <= lvl.zoneWarningSeconds
+      ) {
+        ctx.save();
+        ctx.fillStyle = "rgba(185, 28, 28, 0.85)";
+        ctx.fillRect(W / 2 - 120, 56, 240, 28);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "800 13px 'Segoe UI', system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("ZONES SHIFTING!", W / 2, 70);
+        ctx.restore();
+      }
       if (
         !lvl.showHints ||
         !lvl.hint ||
