@@ -392,6 +392,7 @@
 
       this._renderField(ctx, W, H);
       this._renderStumps(ctx);
+      this._renderBowler(ctx);
       this._renderFielders(ctx);
       this._renderBatsman(ctx);
       this._renderBall(ctx);
@@ -508,18 +509,78 @@
     _renderStumps(ctx) {
       const cx = MC.CONFIG.FIELD.CENTER_X;
       const drawSet = (y) => {
+        // Bails
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx - 9, y);
+        ctx.lineTo(cx + 9, y);
+        ctx.stroke();
+
+        // Three wooden stumps
         ctx.fillStyle = "#fef08a";
         ctx.strokeStyle = "#78350f";
-        ctx.lineWidth = 1;
+        ctx.lineWidth = 1.2;
         for (let i = -1; i <= 1; i += 1) {
           ctx.beginPath();
-          ctx.arc(cx + i * 9, y, 3, 0, Math.PI * 2);
+          ctx.arc(cx + i * 9, y, 3.2, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
         }
       };
       drawSet(MC.CONFIG.PITCH.STUMP_Y_TOP);
       drawSet(MC.CONFIG.PITCH.STUMP_Y_BOTTOM);
+    }
+
+    _renderBowler(ctx) {
+      const bx = MC.CONFIG.FIELD.CENTER_X;
+      const by = MC.CONFIG.PITCH.BOWLER_Y - 12;
+
+      ctx.save();
+      ctx.translate(bx, by);
+
+      // Shadow
+      ctx.fillStyle = "rgba(0,0,0,0.28)";
+      ctx.beginPath();
+      ctx.ellipse(0, 9, 11, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Shoulders
+      ctx.fillStyle = "#dc2626";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 12, 7.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Bowling arm animation when bowling
+      let armAngle = 0.6;
+      if (this.phase === this.phases.BOWLING && this.ball.active) {
+        const progress = Math.min(1, Math.max(0, (this.ball.y - MC.CONFIG.PITCH.BOWLER_Y) / 90));
+        armAngle = -1.1 + progress * 2.2;
+      }
+      ctx.save();
+      ctx.rotate(armAngle);
+      ctx.strokeStyle = "#fde68a";
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(8, 0);
+      ctx.lineTo(18, 8);
+      ctx.stroke();
+      ctx.restore();
+
+      // Head / cap
+      ctx.fillStyle = "#991b1b";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
     }
 
     _renderFielders(ctx) {
@@ -571,30 +632,54 @@
         ctx.restore();
       }
 
-      // Bat swing arc
+      // Bat swing arc trail & blade
       let batAngle = -0.35;
       if (b.isSwinging()) {
         const t = 1 - b.swingTimer / MC.CONFIG.BAT.SWING_DURATION;
         batAngle = -1.35 + t * 2.4 + b.swingDir * 0.4;
+
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 240, 150, " + ((1 - t) * 0.55).toFixed(2) + ")";
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.arc(0, 0, 26, -Math.PI / 2 - 1.2 + b.swingDir * 0.4, -Math.PI / 2 + batAngle);
+        ctx.stroke();
+        ctx.restore();
       }
 
       ctx.save();
       ctx.rotate(batAngle);
+      // Bat handle
+      ctx.fillStyle = "#1f2937";
+      ctx.fillRect(-1.5, -8, 3, 9);
+      // Bat blade
       ctx.fillStyle = "#e9c46a";
       ctx.strokeStyle = "#6c4b23";
       ctx.lineWidth = 1.5;
-      ctx.fillRect(-3, -30, 6, 28);
-      ctx.strokeRect(-3, -30, 6, 28);
+      ctx.fillRect(-3.5, -32, 7, 25);
+      ctx.strokeRect(-3.5, -32, 7, 25);
       ctx.restore();
 
-      // Body
+      // Shoulders / jersey
       ctx.fillStyle = "#2563eb";
       ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.arc(0, 0, 11, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 13, 8.5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+
+      // Helmet & visor
+      ctx.fillStyle = "#1d4ed8";
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, -1, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillRect(-5, -8, 10, 3);
 
       ctx.restore();
     }
