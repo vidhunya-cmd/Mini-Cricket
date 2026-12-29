@@ -28,6 +28,7 @@
       this.phaseTimer = 0;
       this.resultText = "";
       this.resultColor = "#ffffff";
+      this.bounceMarker = null;
       this.lastTime = 0;
       this.running = false;
       this._rafId = 0;
@@ -189,6 +190,14 @@
       this.ball.y = MC.CONFIG.PITCH.BOWLER_Y;
       this.ball.z = 22;
       this.ball.launch(spread, vy, vz, spin);
+
+      // Predict bounce spot on pitch (z(t) = z0 + vz*t - 0.5*g*t^2 = 0)
+      const g = MC.CONFIG.BALL.GRAVITY_Z;
+      const tBounce = (vz + Math.sqrt(vz * vz + 2 * g * this.ball.z)) / g;
+      this.bounceMarker = {
+        x: this.ball.x + spread * tBounce + 0.5 * (spin * 0.45) * tBounce * tBounce,
+        y: this.ball.y + vy * tBounce
+      };
 
       this.phase = this.phases.BOWLING;
     }
@@ -391,6 +400,7 @@
       }
 
       this._renderField(ctx, W, H);
+      this._renderPitchMarkers(ctx);
       this._renderStumps(ctx);
       this._renderBowler(ctx);
       this._renderFielders(ctx);
@@ -504,6 +514,43 @@
       ctx.moveTo(p.X - 6, p.STUMP_Y_BOTTOM - 12);
       ctx.lineTo(p.X + p.WIDTH + 6, p.STUMP_Y_BOTTOM - 12);
       ctx.stroke();
+    }
+
+    _renderPitchMarkers(ctx) {
+      if (this.phase !== this.phases.BOWLING || !this.ball.active) {
+        return;
+      }
+
+      // Bounce marker on the pitch before the ball pitches
+      if (this.bounceMarker && !this.ball.bounced) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+        ctx.fillStyle = "rgba(250, 204, 21, 0.25)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(this.bounceMarker.x, this.bounceMarker.y, 11, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Timing marker ring near the batting crease
+      const dy = Math.abs(this.ball.y - MC.CONFIG.PITCH.BATSMAN_Y);
+      const maxRange = 110;
+      if (dy <= maxRange && this.ball.y <= MC.CONFIG.PITCH.BATSMAN_Y + 24) {
+        const closeness = Math.max(0, 1 - dy / maxRange);
+        const radius = 16 + (1 - closeness) * 18;
+        const inSweetSpot = dy <= MC.CONFIG.BAT.HIT_RADIUS_Y;
+        ctx.save();
+        ctx.strokeStyle = inSweetSpot
+          ? "rgba(74, 222, 128, 0.95)"
+          : "rgba(250, 204, 21, " + (0.35 + closeness * 0.5).toFixed(2) + ")";
+        ctx.lineWidth = inSweetSpot ? 3 : 2;
+        ctx.beginPath();
+        ctx.arc(this.batsman.x, this.batsman.y, radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     _renderStumps(ctx) {
