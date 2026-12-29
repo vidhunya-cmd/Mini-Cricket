@@ -29,6 +29,8 @@
       this.resultText = "";
       this.resultColor = "#ffffff";
       this.bounceMarker = null;
+      this.swungThisBall = false;
+      this.swingQuality = "perfect";
       this.lastTime = 0;
       this.running = false;
       this._rafId = 0;
@@ -180,6 +182,8 @@
       const lvl = this.currentLevel();
       this.ball.reset();
       this.fielders.forEach((f) => f.reset());
+      this.swungThisBall = false;
+      this.swingQuality = "perfect";
 
       const spread = (Math.random() - 0.5) * 38;
       const spin = (Math.random() - 0.5) * 2 * lvl.swingRange;
@@ -205,7 +209,8 @@
     _updateBowling(dt) {
       this.batsman.update(dt, this.input);
 
-      if (this.input.consumeAction()) {
+      if (!this.swungThisBall && this.input.consumeAction()) {
+        this.swungThisBall = true;
         let dir = 0;
         if (this.input.isDown("ArrowLeft") || this.input.isDown("KeyA")) {
           dir = -1;
@@ -215,22 +220,31 @@
           dir = (this.ball.x - this.batsman.x) / 30;
         }
         this.batsman.swing(Math.max(-1, Math.min(1, dir)));
+
+        // Evaluate swing timing in ms against ideal contact at BATSMAN_Y
+        const dx = this.ball.x - this.batsman.x;
+        const dy = this.ball.y - this.batsman.y;
+        const timeErrorMs =
+          (Math.abs(dy) / Math.max(1, Math.abs(this.ball.vy))) * 1000;
+
+        if (Math.abs(dx) <= MC.CONFIG.BAT.HIT_RADIUS_X && timeErrorMs <= 40) {
+          this.swingQuality = "perfect";
+          this._hitBall(dx, dy, 1.0);
+          return;
+        }
+        if (Math.abs(dx) <= MC.CONFIG.BAT.HIT_RADIUS_X && timeErrorMs <= 100) {
+          this.swingQuality = "good";
+          this._hitBall(dx, dy, 0.72);
+          return;
+        }
+
+        // Else: Miss
+        this.swingQuality = "miss";
+        this.resultText = "MISS!";
+        this.resultColor = "#94a3b8";
       }
 
       this.ball.update(dt);
-
-      // Check bat-ball collision
-      if (this.batsman.isSwinging() && this.batsman.hitCooldown <= 0) {
-        const dx = this.ball.x - this.batsman.x;
-        const dy = this.ball.y - this.batsman.y;
-        const hitX = MC.CONFIG.BAT.HIT_RADIUS_X;
-        const hitY = MC.CONFIG.BAT.HIT_RADIUS_Y;
-
-        if (Math.abs(dx) <= hitX && Math.abs(dy) <= hitY) {
-          this._hitBall(dx, dy);
-          return;
-        }
-      }
 
       // Check bowled (ball hits stumps or passes crease)
       if (this.ball.y >= MC.CONFIG.PITCH.STUMP_Y_BOTTOM) {
@@ -244,13 +258,12 @@
       }
     }
 
-    _hitBall(dx, dy) {
+    _hitBall(dx, dy, timing) {
       this.batsman.hitCooldown = 0.25;
       this.ball.hit = true;
 
-      // Timing quality: closer dy to 0 means better hit
-      const timing = Math.max(0, 1 - Math.abs(dy) / MC.CONFIG.BAT.HIT_RADIUS_Y);
-      const power = 260 + timing * 300;
+      const quality = typeof timing === "number" ? timing : 0.72;
+      const power = 260 + quality * 300;
       const angleBase = -Math.PI / 2; // straight down the ground toward top
       const aimOffset =
         this.batsman.swingDir * 0.72 + (dx / MC.CONFIG.BAT.HIT_RADIUS_X) * 0.35;
@@ -258,10 +271,15 @@
 
       this.ball.vx = Math.cos(angle) * power;
       this.ball.vy = Math.sin(angle) * power;
-      this.ball.vz = timing > 0.7 ? 260 + timing * 120 : 120 + timing * 90;
+      this.ball.vz = quality >= 0.95 ? 280 + quality * 100 : 120 + quality * 90;
       this.ball.spin = 0;
 
-      this._spawnBurst(this.ball.x, this.ball.y, "#ffe066", 12);
+      this._spawnBurst(
+        this.ball.x,
+        this.ball.y,
+        quality >= 0.95 ? "#4ade80" : "#ffe066",
+        12
+      );
       this.phase = this.phases.BALL_IN_PLAY;
     }
 
@@ -324,13 +342,30 @@
     }
 
     _recordResult(text, color, runs, wicket) {
+      const adjustedRuns =
+        !wicket && this.swingQuality === "good"
+          ? Math.ceil(runs / 2)
+          : runs;
+      const suffix =
+        !wicket && adjustedRuns > 0
+          ? this.swingQuality === "perfect"
+            ? " (PERFECT)"
+            : this.swingQuality === "good"
+              ? " (GOOD)"
+              : ""
+          : "";
+      const displayText =
+        !wicket && adjustedRuns !== runs
+          ? adjustedRuns + (adjustedRuns === 1 ? " RUN" : " RUNS") + suffix
+          : text + suffix;
+
       this.ballsUsed += 1;
-      this.runs += runs;
-      this.totalRuns += runs;
+      this.runs += adjustedRuns;
+      this.totalRuns += adjustedRuns;
       if (wicket) {
         this.wicketsLost += 1;
       }
-      this.resultText = text;
+      this.resultText = displayText;
       this.resultColor = color;
       this.phase = this.phases.BALL_RESULT;
       this.phaseTimer = MC.CONFIG.TIMINGS.RESULT_DELAY;
