@@ -215,7 +215,8 @@
       this.targetZone = null;
       this._assignGuardedZones();
 
-      const spread = (Math.random() - 0.5) * 38;
+      const spreadRange = typeof lvl.spread === "number" ? lvl.spread : 38;
+      const spread = (Math.random() - 0.5) * spreadRange;
       const spin = (Math.random() - 0.5) * 2 * lvl.swingRange;
       const vy = lvl.bowlerSpeed;
       const vz = 185 + Math.random() * 55;
@@ -239,7 +240,11 @@
     _assignGuardedZones() {
       const total = MC.CONFIG.AIM_ZONES.length;
       const lvl = this.currentLevel();
-      const count = Math.min(total - 2, Math.max(1, Math.ceil(lvl.id / 2)));
+      const desired =
+        typeof lvl.guardedZones === "number"
+          ? lvl.guardedZones
+          : Math.max(1, Math.ceil(lvl.id / 2));
+      const count = Math.min(total - 2, Math.max(0, desired));
       const set = new Set();
       while (set.size < count) {
         set.add(Math.floor(Math.random() * total));
@@ -529,6 +534,7 @@
       this._renderBall(ctx);
       this._renderParticles(ctx);
       this._renderHud(ctx, W);
+      this._renderLevelHint(ctx, W, H);
       this._renderPhaseOverlay(ctx, W, H);
 
       if (this.state === this.states.PAUSED) {
@@ -976,6 +982,27 @@
       ctx.textAlign = "right";
       ctx.fillStyle = timingColor;
       ctx.fillText("LAST: " + this.lastTimingLabel, W - 16, 23);
+    }
+
+    _renderLevelHint(ctx, W, H) {
+      const lvl = this.currentLevel();
+      if (
+        !lvl.showHints ||
+        !lvl.hint ||
+        (this.phase !== this.phases.READY && this.phase !== this.phases.BOWLING)
+      ) {
+        return;
+      }
+
+      ctx.save();
+      ctx.fillStyle = "rgba(10, 22, 14, 0.72)";
+      ctx.fillRect(0, H - 34, W, 34);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "600 13px 'Segoe UI', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(lvl.hint, W / 2, H - 17);
+      ctx.restore();
     }
 
     _renderPhaseOverlay(ctx, W, H) {
