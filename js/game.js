@@ -9,6 +9,8 @@
       this.ctx = canvas.getContext("2d");
       this.input = input;
 
+      this.states = MC.CONFIG.STATES;
+      this.state = this.states.MENU;
       this.phases = MC.CONFIG.PHASES;
       this.phase = this.phases.TITLE;
 
@@ -54,8 +56,10 @@
 
       this.resultText = "";
       if (keepTitle) {
+        this.state = this.states.MENU;
         this.phase = this.phases.TITLE;
       } else {
+        this.state = this.states.PLAYING;
         this.phase = this.phases.READY;
         this.phaseTimer = MC.CONFIG.TIMINGS.READY_DELAY;
       }
@@ -84,7 +88,7 @@
       }
       const rawDt = (now - this.lastTime) / 1000;
       this.lastTime = now;
-      const dt = Math.min(0.05, Math.max(0, rawDt));
+      const dt = Math.min(MC.CONFIG.MAX_DT, Math.max(0, rawDt));
 
       this.update(dt);
       this.render();
@@ -94,16 +98,41 @@
     }
 
     update(dt) {
+      // Toggle pause with P during gameplay
+      if (this.input.wasPressed("KeyP")) {
+        if (this.state === this.states.PLAYING) {
+          this.state = this.states.PAUSED;
+          return;
+        }
+        if (this.state === this.states.PAUSED) {
+          this.state = this.states.PLAYING;
+          return;
+        }
+      }
+
+      if (this.state === this.states.PAUSED) {
+        return;
+      }
+
+      if (this.state === this.states.MENU) {
+        if (this.input.wasPressed("Enter") || this.input.consumeAction()) {
+          this.totalRuns = 0;
+          this.loadLevel(0, false);
+        }
+        return;
+      }
+
+      if (this.state === this.states.WIN || this.state === this.states.LOSE) {
+        if (this.input.wasPressed("Enter") || this.input.consumeAction()) {
+          this.totalRuns = 0;
+          this.loadLevel(0, true);
+        }
+        return;
+      }
+
       this._updateParticles(dt);
 
       switch (this.phase) {
-        case this.phases.TITLE:
-          if (this.input.consumeAction()) {
-            this.totalRuns = 0;
-            this.loadLevel(0, false);
-          }
-          break;
-
         case this.phases.READY:
           this.batsman.update(dt, this.input);
           this.phaseTimer -= dt;
@@ -133,15 +162,8 @@
           }
           break;
 
-        case this.phases.GAME_OVER:
-        case this.phases.VICTORY:
-          if (this.input.consumeAction()) {
-            this.totalRuns = 0;
-            this.loadLevel(0, true);
-          }
-          break;
-
         default:
+          this.state = this.states.MENU;
           this.phase = this.phases.TITLE;
           break;
       }
@@ -304,6 +326,7 @@
 
       if (this.runs >= lvl.target) {
         if (this.levelIndex + 1 >= MC.LEVELS.length) {
+          this.state = this.states.WIN;
           this.phase = this.phases.VICTORY;
         } else {
           this.phase = this.phases.LEVEL_COMPLETE;
@@ -312,6 +335,7 @@
       }
 
       if (this.wicketsLost >= lvl.wickets || this.ballsUsed >= lvl.balls) {
+        this.state = this.states.LOSE;
         this.phase = this.phases.GAME_OVER;
         return;
       }
@@ -355,7 +379,7 @@
 
       ctx.clearRect(0, 0, W, H);
 
-      if (this.phase === this.phases.TITLE) {
+      if (this.state === this.states.MENU) {
         this._renderTitleOnly(ctx, W, H);
         return;
       }
@@ -368,6 +392,21 @@
       this._renderParticles(ctx);
       this._renderHud(ctx, W);
       this._renderPhaseOverlay(ctx, W, H);
+
+      if (this.state === this.states.PAUSED) {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+        ctx.fillRect(0, 0, W, H);
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "900 54px 'Segoe UI', system-ui, sans-serif";
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillText("PAUSED", W / 2, H / 2 - 16);
+        ctx.font = "600 20px 'Segoe UI', system-ui, sans-serif";
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillText("Press P to resume", W / 2, H / 2 + 32);
+        ctx.restore();
+      }
     }
 
     _renderTitleOnly(ctx, W, H) {
@@ -632,13 +671,13 @@
         let sub = "Press Space or Click for next level";
         let color = "#4ade80";
 
-        if (this.phase === this.phases.GAME_OVER) {
+        if (this.state === this.states.LOSE || this.phase === this.phases.GAME_OVER) {
           heading = "INNINGS OVER";
-          sub = "Score: " + this.runs + " | Press Space or Click to restart";
+          sub = "Score: " + this.runs + " | Press Enter to restart";
           color = "#f87171";
-        } else if (this.phase === this.phases.VICTORY) {
+        } else if (this.state === this.states.WIN || this.phase === this.phases.VICTORY) {
           heading = "CHAMPION!";
-          sub = "Total Runs: " + this.totalRuns + " | Press Space or Click";
+          sub = "Total Runs: " + this.totalRuns + " | Press Enter for Menu";
           color = "#facc15";
         }
 

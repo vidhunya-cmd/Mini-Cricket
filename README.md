@@ -14,8 +14,14 @@ A plain JavaScript 2D cricket game rendered on a `960x600` HTML5 Canvas.
 - `RULES.md` — Gameplay and development rules
 
 ## Controls
-- **Start / Swing / Continue**: `Space`, `Enter`, or `Click`
+- **Start / Restart**: `Enter` (also `Space` or `Click`)
+- **Pause / Resume**: `P`
+- **Swing / Continue**: `Space`, `Enter`, or `Click`
 - **Move Batsman / Aim Shot**: `A`/`D` or `Left`/`Right` Arrow keys
+
+## Game Loop & States
+- Fixed-cap delta time loop (`MAX_DT = 0.033 s`)
+- Top-level states: `MENU`, `PLAYING`, `PAUSED`, `WIN`, `LOSE`
 
 ## Run
 Open `index.html` directly in any modern browser.

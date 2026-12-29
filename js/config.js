@@ -6,8 +6,18 @@
   MC.CONFIG = {
     CANVAS_WIDTH: 960,
     CANVAS_HEIGHT: 600,
+    MAX_DT: 0.033,
 
-    // Single active phase states
+    // Top-level game states
+    STATES: {
+      MENU: "MENU",
+      PLAYING: "PLAYING",
+      PAUSED: "PAUSED",
+      WIN: "WIN",
+      LOSE: "LOSE"
+    },
+
+    // Single active phase states (within PLAYING)
     PHASES: {
       TITLE: "title",
       READY: "ready",
