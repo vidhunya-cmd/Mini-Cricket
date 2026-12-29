@@ -48,6 +48,9 @@
       this.shakeTimer = 0;
       this.shakeIntensity = 0;
       this.floatingTexts = [];
+      this.audioCtx = null;
+      this.muted = false;
+      this.showHelp = false;
       this.lastTime = 0;
       this.running = false;
       this._rafId = 0;
@@ -103,6 +106,68 @@
         }
       }
       return false;
+    }
+
+    _unlockAudio() {
+      if (this.audioCtx) {
+        if (this.audioCtx.state === "suspended") {
+          this.audioCtx.resume().catch(function () {});
+        }
+        return;
+      }
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          this.audioCtx = new AudioCtx();
+        }
+      } catch (err) {
+        this.audioCtx = null;
+      }
+    }
+
+    _playBeep(type) {
+      if (this.muted || !this.audioCtx) {
+        return;
+      }
+      try {
+        const ctx = this.audioCtx;
+        const now = ctx.currentTime;
+        const tone = (freq, endFreq, dur, wave, vol, offset) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = wave || "sine";
+          osc.frequency.setValueAtTime(freq, now + (offset || 0));
+          if (endFreq && endFreq !== freq) {
+            osc.frequency.exponentialRampToValueAtTime(
+              endFreq,
+              now + (offset || 0) + dur
+            );
+          }
+          gain.gain.setValueAtTime(vol || 0.08, now + (offset || 0));
+          gain.gain.exponentialRampToValueAtTime(
+            0.001,
+            now + (offset || 0) + dur
+          );
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + (offset || 0));
+          osc.stop(now + (offset || 0) + dur);
+        };
+
+        if (type === "action") {
+          tone(420, 520, 0.06, "triangle", 0.07, 0);
+        } else if (type === "success") {
+          tone(520, 740, 0.12, "sine", 0.09, 0);
+        } else if (type === "damage") {
+          tone(220, 110, 0.2, "sawtooth", 0.07, 0);
+        } else if (type === "win") {
+          tone(523, 523, 0.1, "sine", 0.08, 0);
+          tone(659, 659, 0.1, "sine", 0.08, 0.11);
+          tone(784, 784, 0.18, "sine", 0.09, 0.22);
+        }
+      } catch (err) {
+        // Ignore audio errors
+      }
     }
 
     currentLevel() {
@@ -174,6 +239,20 @@
     }
 
     update(dt) {
+      if (this.input.wasPressed("KeyM")) {
+        this.muted = !this.muted;
+      }
+      if (this.input.wasPressed("KeyH")) {
+        this.showHelp = !this.showHelp;
+        return;
+      }
+      if (this.showHelp) {
+        if (this.input.wasPressed("Escape")) {
+          this.showHelp = false;
+        }
+        return;
+      }
+
       // Toggle pause with P during gameplay
       if (this.input.wasPressed("KeyP")) {
         if (this.state === this.states.PLAYING) {
@@ -202,9 +281,11 @@
 
       if (this.state === this.states.MENU) {
         if (this.input.wasPressed("Enter") || this.input.consumeAction()) {
+          this._unlockAudio();
+          this._playBeep("action");
           this.totalRuns = 0;
-      this.elapsedTime = 0;
-      this.lastTimingLabel = "-";
+          this.elapsedTime = 0;
+          this.lastTimingLabel = "-";
           this.loadLevel(0, false);
         }
         return;
@@ -370,6 +451,8 @@
       }
 
       if (!this.swungThisBall && this.input.consumeAction()) {
+        this._unlockAudio();
+        this._playBeep("action");
         this.swungThisBall = true;
         let dir = 0;
         if (this.input.isDown("ArrowLeft") || this.input.isDown("KeyA")) {
@@ -563,6 +646,13 @@
         this.progress.bestScores[lvlId] = this.runs;
         this._saveProgress();
       }
+      if (wicket) {
+        this._playBeep("damage");
+      } else if (adjustedRuns >= 6) {
+        this._playBeep("win");
+      } else if (adjustedRuns > 0) {
+        this._playBeep("success");
+      }
       if (!wicket && adjustedRuns > 0) {
         this.floatingTexts.push({
           x: this.ball.x,
@@ -682,6 +772,41 @@
       this._renderHud(ctx, W);
       this._renderLevelHint(ctx, W, H);
       this._renderPhaseOverlay(ctx, W, H);
+
+      if (this.showHelp) {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.72)";
+        ctx.fillRect(0, 0, W, H);
+        ctx.save();
+        ctx.fillStyle = "#0f172a";
+        ctx.strokeStyle = "#4ade80";
+        ctx.lineWidth = 2.5;
+        ctx.fillRect(W / 2 - 210, H / 2 - 145, 420, 290);
+        ctx.strokeRect(W / 2 - 210, H / 2 - 145, 420, 290);
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "900 28px 'Segoe UI', system-ui, sans-serif";
+        ctx.fillStyle = "#4ade80";
+        ctx.fillText("HOW TO PLAY", W / 2, H / 2 - 102);
+
+        ctx.font = "600 18px 'Segoe UI', system-ui, sans-serif";
+        ctx.fillStyle = "#f8fafc";
+        const lines = [
+          "Left / Right (A / D)  —  Aim zone",
+          "Space or Click  —  Swing bat",
+          "P  —  Pause / Resume",
+          "R  —  Restart level",
+          "M  —  Mute / Unmute audio"
+        ];
+        for (let i = 0; i < lines.length; i += 1) {
+          ctx.fillText(lines[i], W / 2, H / 2 - 48 + i * 34);
+        }
+
+        ctx.font = "600 14px 'Segoe UI', system-ui, sans-serif";
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillText("Press H or Esc to close", W / 2, H / 2 + 118);
+        ctx.restore();
+      }
 
       if (this.state === this.states.PAUSED) {
         ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
